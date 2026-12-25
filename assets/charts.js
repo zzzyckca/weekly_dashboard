@@ -1,0 +1,142 @@
+// Charts drawn as SVG at the width they are given, redrawn when that width changes. No library.
+window.Charts = (() => {
+  const C = {}, defs = new Map(), { esc, nil } = App; let seq = 0
+  const f1 = (x) => Math.round(x * 10) / 10
+
+  // ---- plumbing: a placeholder first, the drawing once it is on the page
+  /** draw(width, height) returns {svg, hover?(x, y) => {tip, mark?} | null}. */
+  C.put = (h, draw, label) => { const id = `ch${++seq}`; defs.set(id, { draw, h }); return `<div class="chart" id="${id}" style="height:${h}px" role="img" aria-label="${esc(label)}"></div>` }
+  const paint = (el) => {
+    const d = defs.get(el.id), W = Math.floor(el.clientWidth); if (!d || !W || d.W === W) return
+    d.W = W; const r = d.draw(W, d.h); d.hover = r.hover
+    el.innerHTML = `<svg width="${W}" height="${d.h}" viewBox="0 0 ${W} ${d.h}">${r.svg}<g class="hov"></g></svg>`
+  }
+  const seen = new ResizeObserver((es) => { for (const e of es) paint(e.target) })
+  C.mount = (root) => root.querySelectorAll('.chart').forEach((el) => { paint(el); seen.observe(el) })
+  /** Forget drawings that left the page. */
+  C.sweep = () => { for (const id of defs.keys()) if (!document.getElementById(id)) defs.delete(id) }
+  C.hover = (el, e) => {
+    const d = defs.get(el.id); if (!d?.hover) return null
+    const b = el.getBoundingClientRect(), r = d.hover(e.clientX - b.left, e.clientY - b.top), g = el.querySelector('.hov'); if (g) g.innerHTML = r?.mark ?? ''
+    return r?.tip ?? null
+  }
+  C.leave = (el) => { const g = el.querySelector('.hov'); if (g) g.innerHTML = '' }
+
+  // ---- axes
+  const ticks = (lo, hi, n) => {
+    const raw = (hi - lo || 1) / n, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p, step = (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p, out = []
+    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toFixed(10))
+    return out
+  }
+  const dec = (t) => { const s = t.length > 1 ? Math.abs(t[1] - t[0]) : 1; return s >= 1 ? 0 : s >= 0.1 ? 1 : 2 }
+  /** Month or year marks along a list of dates, as many as fit. */
+  const dateTicks = (x, px, wide) => {
+    const at = []; x.forEach((d, i) => { if (i && d.slice(0, 7) !== x[i - 1].slice(0, 7)) at.push([i, +d.slice(5, 7), d.slice(0, 4)]) })
+    for (const step of [1, 2, 3, 6, 12, 24, 36]) {
+      const q = at.filter((a) => (step <= 12 ? (a[1] - 1) % step === 0 : a[1] === 1 && +a[2] % (step / 12) === 0)); if (q.length > 1 && q.some((a, i) => i && px(a[0]) - px(q[i - 1][0]) < wide)) continue
+      return q.map(([i, m, y]) => [i, m === 1 ? y : `${m}月`])
+    }
+    return []
+  }
+  const path = (v, px, py) => { let s = '', on = false; v.forEach((y, i) => { if (nil(y)) { on = false; return } s += `${on ? 'L' : 'M'}${f1(px(i))} ${f1(py(y))}`; on = true }); return s }
+  /** Pushes labels apart so that none overlap; items: {y}, sorted copy with .ly added. */
+  const spread = (items, gap, top, bottom) => {
+    const q = [...items].sort((a, b) => a.y - b.y); q.forEach((o, i) => { o.ly = Math.max(o.y, i ? q[i - 1].ly + gap : top) })
+    for (let i = q.length - 1; i >= 0; i--) q[i].ly = Math.min(q[i].ly, i === q.length - 1 ? bottom : q[i + 1].ly - gap)
+    return q
+  }
+  const dot = (x, y, c, r = 4) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" style="fill:${c}" class="ring"/>`
+  C.row = (c, n, v) => `<div class="tr">${c ? `<i style="background:${c}"></i>` : '<i></i>'}<span>${esc(n)}</span><b>${v}</b></div>`
+
+  /**
+   * One or more panels over a shared time axis.
+   * panels: [{share, fmt, lo, hi, zero, ref: [{v, n}], s: [{n, v, c, w, bar, wash, end}]}]; share: part of the height.
+   */
+  C.line = ({ x, panels, h = 220, label, right = 52, left = 38, date = App.ymd, names }) => C.put(h, (W, H) => {
+    const L = left, R = right, B = 20, T = panels.some((p) => p.name) ? 22 : 8, G = panels.some((p) => p.name) ? 34 : 16, n = x.length, tot = panels.reduce((a, p) => a + (p.share ?? 1), 0), room = H - T - B - G * (panels.length - 1)
+    const px = (i) => L + (n > 1 ? (i * (W - L - R)) / (n - 1) : 0), xt = names ? x.map((d, i) => [i, d]).filter((_, i) => { const k = Math.ceil(n / Math.max(1, Math.floor((W - L - R) / 34))); return i % k === 0 }) : dateTicks(x, px, 40)
+    let y0 = T, svg = ''; const P = []
+    for (const [i, d] of xt) svg += `<text x="${f1(px(i))}" y="${H - 5}" class="ax" text-anchor="${px(i) > W - R - 6 ? 'end' : 'middle'}">${esc(d)}</text>`
+    for (const p of panels) {
+      const ph = (room * (p.share ?? 1)) / tot, all = p.s.flatMap((s) => s.v.filter((v) => !nil(v))), rf = (p.ref ?? []).map((r) => r.v); if (!all.length) { svg += `<text x="${L}" y="${y0 + ph / 2}" class="ax">沒有數據</text>`; y0 += ph + G; continue }
+      let lo = p.lo ?? Math.min(...all, ...rf), hi = p.hi ?? Math.max(...all, ...rf); if (p.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0) }
+      if (lo === hi) { lo -= 1; hi += 1 } const pad = (hi - lo) * 0.06; if (p.lo === undefined) lo -= p.zero && lo === 0 ? 0 : pad; if (p.hi === undefined) hi += pad
+      const top = y0, py = (v) => top + ph - ((v - lo) / (hi - lo)) * ph, tk = ticks(lo, hi, ph > 120 ? 5 : 3), d = dec(tk), fmt = p.fmt ?? ((v) => App.num(v, d))
+      for (const v of tk) svg += `<line x1="${L}" x2="${W - R}" y1="${f1(py(v))}" y2="${f1(py(v))}" class="${v === 0 && p.zero ? 'base' : 'grid'}"/><text x="${L - 6}" y="${f1(py(v)) + 4}" class="ax" text-anchor="end">${p.axis ? p.axis(v) : App.num(v, d)}</text>`
+      for (const r of p.ref ?? []) svg += `<line x1="${L}" x2="${W - R}" y1="${f1(py(r.v))}" y2="${f1(py(r.v))}" class="ref"/><text x="${L + 4}" y="${f1(py(r.v)) - 4}" class="ax halo">${esc(r.n)}</text>`
+      const ends = []
+      for (const s of p.s) {
+        if (s.bar) { const bw = Math.max(1, Math.min(14, (W - L - R) / n - 1)); s.v.forEach((v, i) => { if (!nil(v) && v) svg += `<rect x="${f1(px(i) - bw / 2)}" width="${f1(bw)}" y="${f1(Math.min(py(v), py(0)))}" height="${f1(Math.max(0.5, Math.abs(py(v) - py(0))))}" style="fill:${s.sign ? (v > 0 ? 'var(--up)' : 'var(--down)') : s.c}"/>` }); continue }
+        if (s.wash) { const a = s.v.findIndex((v) => !nil(v)); svg += `<path d="${path(s.v, px, py)}L${f1(px(n - 1))} ${f1(top + ph)}L${f1(px(a))} ${f1(top + ph)}Z" style="fill:${s.c};opacity:.1"/>` }
+        svg += `<path d="${path(s.v, px, py)}" class="ln" style="stroke:${s.c};stroke-width:${s.w ?? 2}"/>`
+        const k = s.v.findLastIndex((v) => !nil(v)); if (s.end !== false && k >= n - 3) ends.push({ y: py(s.v[k]), x: px(k), t: fmt(s.v[k]), c: s.c })
+      }
+      for (const e of spread(ends, 14, top + 6, top + ph)) svg += `${dot(e.x, e.y, e.c)}<text x="${f1(W - R + 9)}" y="${f1(e.ly + 4)}" class="end">${e.t}</text>`
+      if (p.name) svg += `<text x="0" y="${top - 9}" class="pn">${esc(p.name)}</text>`
+      P.push({ p, py, fmt }); y0 += ph + G
+    }
+    return { svg, hover: (mx) => {
+      const i = Math.max(0, Math.min(n - 1, Math.round(((mx - L) * (n - 1)) / (W - L - R)))), X = px(i); let mark = `<line x1="${f1(X)}" x2="${f1(X)}" y1="${T}" y2="${H - B}" class="cross"/>`, rows = ''
+      for (const { p, py, fmt } of P) for (const s of p.s) if (!nil(s.v[i])) { rows += C.row(s.sign ? '' : s.c, s.n, fmt(s.v[i])); if (!s.bar) mark += dot(X, py(s.v[i]), s.c, 3.5) }
+      return rows ? { tip: `<h6>${names ? esc(x[i]) : date(x[i])}</h6>${rows}`, mark } : null
+    } }
+  }, label)
+
+  /** Candles with averages and price levels. levels: [{p, t, k}] */
+  C.candles = ({ d, o, h, l, c, lines = [], levels = [], H = 360, label, weekly }) => C.put(H, (W, H) => {
+    const brief = levels.every((x) => x.t.length < 4), slim = W < 620 && !brief, L = 34, R = levels.length ? (brief ? 92 : slim ? 62 : 212) : 52, T = 10, B = 20, n = d.length, px = (i) => L + ((i + 0.5) * (W - L - R)) / n
+    let lo = Math.min(...l.filter((v) => !nil(v))), hi = Math.max(...h.filter((v) => !nil(v))); const near = levels.filter((x) => x.p > lo - (hi - lo) * 0.18 && x.p < hi + (hi - lo) * 0.18)
+    lo = Math.min(lo, ...near.map((x) => x.p)); hi = Math.max(hi, ...near.map((x) => x.p)); const pad = (hi - lo) * 0.03; lo -= pad; hi += pad
+    const py = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), bw = Math.max(1.5, Math.min(9, ((W - L - R) / n) * 0.62)), tk = ticks(lo, hi, 6), dp = dec(tk); let svg = ''
+    for (const v of tk) svg += `<line x1="${L}" x2="${W - R}" y1="${f1(py(v))}" y2="${f1(py(v))}" class="grid"/><text x="${L - 6}" y="${f1(py(v)) + 4}" class="ax" text-anchor="end">${App.num(v, dp)}</text>`
+    for (const [i, t] of dateTicks(d, px, 40)) svg += `<text x="${f1(px(i))}" y="${H - 5}" class="ax" text-anchor="middle">${t}</text>`
+    for (let i = 0; i < n; i++) { if (nil(c[i])) continue; const up = c[i] >= o[i], a = py(Math.max(o[i], c[i])), b = py(Math.min(o[i], c[i])), X = f1(px(i)); svg += `<g class="${up ? 'cu' : 'cd'}"><line x1="${X}" x2="${X}" y1="${f1(py(h[i]))}" y2="${f1(py(l[i]))}"/><rect x="${f1(px(i) - bw / 2)}" width="${f1(bw)}" y="${f1(a)}" height="${f1(Math.max(1, b - a))}"/></g>` }
+    const clip = `cp${++seq}`; svg += `<clipPath id="${clip}"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath><g clip-path="url(#${clip})">${lines.map((s) => `<path d="${path(s.v, px, py)}" class="ln" style="stroke:${s.c};stroke-width:1.5"/>`).join('')}</g>`
+    for (const e of spread(near.map((x) => ({ y: py(x.p), x })), 17, T + 4, H - B)) {
+      const { p, t, k } = e.x, tone = k === 'stop' ? 'var(--down)' : k === 'add' ? 'var(--up)' : 'var(--ink3)', X = W - R
+      svg += `<line x1="${L}" x2="${X}" y1="${f1(e.y)}" y2="${f1(e.y)}" class="lv" style="stroke:${tone}"/><path d="M${X} ${f1(e.y)}L${X + 10} ${f1(e.ly)}" class="lead"/><text x="${X + 14}" y="${f1(e.ly + 4)}" class="lvt"><tspan class="b">${App.num(p, p % 1 ? 1 : 0)}</tspan>${slim ? '' : `<tspan dx="7">${esc(t)}</tspan>`}</text>`
+    }
+    const last = c.findLastIndex((v) => !nil(v)); if (!levels.length) svg += `<text x="${W - R + 6}" y="${f1(py(c[last])) + 4}" class="end halo">${App.num(c[last], 2)}</text>`
+    return { svg, hover: (mx) => {
+      const i = Math.max(0, Math.min(n - 1, Math.floor(((mx - L) * n) / (W - L - R)))); if (nil(c[i])) return null
+      const p = i ? c[i - 1] : null, X = f1(px(i)), r = (a, b) => C.row('', a, b)
+      return { mark: `<line x1="${X}" x2="${X}" y1="${T}" y2="${H - B}" class="cross"/>`, tip: `<h6>${App.ymd(d[i])}${weekly ? ' 當週' : `（${App.weekday(d[i])}）`}</h6>${r('收', `${App.num(c[i])} ${p ? App.chg(100 * (c[i] / p - 1)) : ''}`)}${r('高', App.num(h[i]))}${r('低', App.num(l[i]))}${lines.filter((s) => !nil(s.v[i])).map((s) => C.row(s.c, s.n, App.num(s.v[i]))).join('')}` }
+    } }
+  }, label)
+
+  /** Rotation map. pts: [{s, n, p: [[ratio, momentum], ...]}], oldest first. Picked ones show their whole trail, the others the last `tail` points. */
+  C.rrg = ({ pts: given, dates, h = 460, label, pick, tail = 5 }) => C.put(h, (W, H) => {
+    const L = 40, R = 14, T = 12, B = 30, on = pick?.length ? new Set(pick) : null, pts = given.map((p) => (on?.has(p.s) ? p : { ...p, p: p.p.slice(-tail) })), few = pts.length <= 14, all = pts.flatMap((p) => (few || on?.has(p.s) ? p.p : [p.p.at(-1)])), ex = Math.max(1, ...all.map((v) => Math.abs(v[0] - 100))) * 1.12, ey = Math.max(0.6, ...all.map((v) => Math.abs(v[1] - 100))) * 1.16
+    const px = (v) => L + ((v - 100 + ex) / (2 * ex)) * (W - L - R), py = (v) => T + (1 - (v - 100 + ey) / (2 * ey)) * (H - T - B), cx = px(100), cy = py(100), Q = [['lead', cx, T, W - R - cx, cy - T, W - R - 8, T + 18, 'end'], ['imp', L, T, cx - L, cy - T, L + 8, T + 18, 'start'], ['lag', L, cy, cx - L, H - B - cy, L + 8, H - B - 9, 'start'], ['weak', cx, cy, W - R - cx, H - B - cy, W - R - 8, H - B - 9, 'end']]
+    let svg = Q.map(([k, x, y, w, hh, tx, ty, a]) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(hh)}" class="q ${k}"/><text x="${f1(tx)}" y="${f1(ty)}" text-anchor="${a}" class="qn ${k}">${App.zh.quad[k]}</text>`).join('')
+    for (const v of ticks(100 - ex, 100 + ex, 6)) svg += `<text x="${f1(px(v))}" y="${H - B + 14}" class="ax" text-anchor="middle">${v}</text>`
+    for (const v of ticks(100 - ey, 100 + ey, 6)) svg += `<text x="${L - 6}" y="${f1(py(v)) + 4}" class="ax" text-anchor="end">${v}</text>`
+    svg += `<line x1="${f1(cx)}" x2="${f1(cx)}" y1="${T}" y2="${H - B}" class="base"/><line x1="${L}" x2="${W - R}" y1="${f1(cy)}" y2="${f1(cy)}" class="base"/><text x="${W - R}" y="${H - 3}" text-anchor="end" class="ax">相對強度（右邊比大盤強）</text><text x="${L}" y="${H - 3}" class="ax">直軸：強度的變化速度</text>`
+    const quad = ([x, y]) => (x >= 100 ? (y >= 100 ? 'lead' : 'weak') : y >= 100 ? 'imp' : 'lag'), taken = [], ends = pts.map((p) => ({ p, x: px(p.p.at(-1)[0]), y: py(p.p.at(-1)[1]), k: quad(p.p.at(-1)) })), hit = (a) => taken.some((b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3])
+    for (const e of ends) taken.push([e.x - 6, e.y - 6, e.x + 6, e.y + 6])
+    const trail = (e, cls) => `<path d="${e.p.p.map((v, i) => `${i ? 'L' : 'M'}${f1(px(v[0]))} ${f1(py(v[1]))}`).join('')}" class="tail ${e.k} ${cls}"/>${e.p.p.slice(0, -1).map((v) => `<circle cx="${f1(px(v[0]))}" cy="${f1(py(v[1]))}" r="2" class="td ${e.k} ${cls}"/>`).join('')}`
+    for (const e of ends) if (few || on?.has(e.p.s)) svg += trail(e, on && !on.has(e.p.s) ? 'dim' : '')
+    for (const e of ends) {
+      const dim = on && !on.has(e.p.s), w = [...e.p.n].reduce((a, ch) => a + (/[\x00-\xff]/.test(ch) ? 7 : 13), 0), spots = [[e.x + 9, e.y - 7, 'start'], [e.x - 9 - w, e.y - 7, 'start'], [e.x - w / 2, e.y - 22, 'start'], [e.x - w / 2, e.y + 8, 'start'], [e.x + 9, e.y + 5, 'start'], [e.x + 9, e.y - 20, 'start'], [e.x - 9 - w, e.y + 5, 'start'], [e.x - 9 - w, e.y - 20, 'start']]
+      svg += `<circle cx="${f1(e.x)}" cy="${f1(e.y)}" r="5" class="ed ${e.k} ${dim ? 'dim' : ''}"/>`; if (dim) continue
+      const s = spots.find(([x, y]) => x > L && x + w < W - R && y > T && y + 14 < H - B && !hit([x, y, x + w, y + 14])); if (!s) continue
+      taken.push([s[0], s[1], s[0] + w, s[1] + 14]); svg += `<text x="${f1(s[0])}" y="${f1(s[1] + 11)}" class="rl halo">${esc(e.p.n)}</text>`
+    }
+    return { svg, hover: (mx, my) => {
+      let b = null, bd = 22 ** 2; for (const e of ends) { const q = (e.x - mx) ** 2 + (e.y - my) ** 2; if (q < bd) { bd = q; b = e } } if (!b) return null
+      const v = b.p.p.at(-1), u = b.p.p.at(-2); return { mark: `<svg x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" viewBox="${L} ${T} ${W - L - R} ${H - T - B}">${trail(b, 'on')}</svg><circle cx="${f1(b.x)}" cy="${f1(b.y)}" r="6.5" class="ed ${b.k} on"/>`, tip: `<h6>${esc(b.p.n)}（${esc(b.p.s)}）</h6>${C.row('', '目前', App.zh.quad[b.k])}${u ? C.row('', '上週', App.zh.quad[quad(u)]) : ''}${C.row('', '相對強度', App.num(v[0], 1))}${C.row('', '變化速度', App.num(v[1], 1))}<p>尾巴由 ${App.md(dates[dates.length - b.p.p.length])} 開始，共 ${b.p.p.length} 週</p>` }
+    } }
+  }, label)
+
+  /** A small line without axes, for tables. */
+  C.spark = (v, { w = 96, h = 26, c = 'var(--ink3)' } = {}) => {
+    const q = v.filter((x) => !nil(x)); if (q.length < 3) return ''
+    const lo = Math.min(...q), hi = Math.max(...q), px = (i) => 2 + (i * (w - 7)) / (v.length - 1), py = (y) => 4 + (h - 8) * (1 - (y - lo) / (hi - lo || 1)), k = v.findLastIndex((x) => !nil(x))
+    return `<svg class="spark" width="${w}" height="${h}" aria-hidden="true"><path d="${path(v, px, py)}" class="ln" style="stroke:${c};stroke-width:1.5"/><circle cx="${f1(px(k))}" cy="${f1(py(v[k]))}" r="2.6" style="fill:var(--accent)"/></svg>`
+  }
+  /** Parts of a whole. parts: [{n, v, c, was: last week's, more: a longer note}] */
+  C.stack = (parts) => `<div class="stack">${parts.map((p) => `<div style="flex:${p.v} 0 0;background:${p.c}" data-tip="${esc(`${p.n}：${p.v}%${nil(p.was) ? '' : `，上週 ${p.was}%`}。${p.more ?? ''}`)}">${p.v >= 9 ? `${p.v}%` : ''}</div>`).join('')}</div>`
+  C.ema = (v, n) => { const a = 2 / (n + 1); let y = null; return v.map((x) => (nil(x) ? y : (y = y === null ? x : a * x + (1 - a) * y))) }
+  C.sma = (v, n) => v.map((_, i) => { if (i < n - 1) return null; let s = 0; for (let k = i - n + 1; k <= i; k++) { if (nil(v[k])) return null; s += v[k] } return s / n })
+  return C
+})()

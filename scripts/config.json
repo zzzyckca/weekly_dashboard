@@ -1,0 +1,7 @@
+{
+  "stockData": { "repo": "jiaren19/market-data", "branch": "main" },
+  "fomc": ["2026-10-28", "2026-12-09", "2027-01-27", "2027-03-17", "2027-04-28", "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17", "2028-01-26"],
+  "themes": { "網路安全": ["CRWD", "PANW", "ZS", "FTNT", "S", "OKTA", "NET", "TENB", "QLYS", "VRNS", "CHKP", "RBRK", "SAIL", "NTSK", "RPD", "GEN", "ATEN"] },
+  "themeEnglish": { "網路安全": "Cybersecurity", "半導體（全部）": "Semiconductors", "半導體設備與測試": "Semi Equipment & Test", "電力": "Power", "光通訊": "Optical Networking", "記憶體": "Memory" },
+  "closed": []
+}

@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// 每週掃描。用法：
+//   node scripts/weekly.mjs scan                    算剛收市那一週，寫入 data/，並印出重點
+//   node scripts/weekly.mjs scan --week=2026-12-25  重算某一週（用週五的日期）
+//   node scripts/weekly.mjs brief                   再印一次重點，不下載
+//   node scripts/weekly.mjs new                     開一份空白的文字檔，會沿用的欄位先填好
+//   node scripts/weekly.mjs check                   檢查最新一週的文字檔，並更新 data/index.js
+// 只用 Node 18 以上內建的功能，不用安裝任何套件。
+import * as B from './lib/build.mjs'
+import * as D from './lib/store.mjs'
+import { addDays, fridayOf, sessions } from './lib/calc.mjs'
+import { gather, lastWeek, saveUniverse } from './lib/gather.mjs'
+import { brief } from './lib/brief.mjs'
+import { checkReport } from './lib/check.mjs'
+import { draft } from './lib/draft.mjs'
+
+const [cmd, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.filter((a) => a.startsWith('--')).map((a) => { const [k, ...v] = a.slice(2).split('='); return [k, v.join('=') || '1'] }))
+const say = (s) => console.log(s)
+const stop = (s) => { console.error(`\n停止：${s}`); process.exit(1) }
+
+const scanned = () => D.weekList().filter((w) => D.tryLoad(D.scanPath(w))).at(-1)
+
+const scan = async () => {
+  const closed = D.config('config.json').closed, target = opt.week ? { friday: fridayOf(opt.week) } : lastWeek(new Date(), closed)
+  const week = target.friday, last = target.last ?? sessions(addDays(week, -4), week, closed).at(-1), known = D.loadSeries()
+  say(`掃描 ${week} 這一週（最後交易日 ${last}）`)
+  const g = await gather({ say, day: last, putCallFrom: addDays(last, known ? -30 : -380), known }), { ctx } = g, have = ctx.ix.at(-1)
+  if (have < last) stop(`美股日線只到 ${have}，還沒有 ${last}。資料通常在收市後兩小時左右更新，晚一點再跑`)
+  const t = ctx.ix.indexOf(last); if (t < 0) stop(`美股日線缺 ${last} 這一天。如果當天臨時休市，把日期加進 scripts/config.json 的 closed`)
+  const gaps = sessions(ctx.ix[t - 60], last, closed).filter((d) => !ctx.ix.includes(d)); if (gaps.length) stop(`美股日線缺 ${gaps.join('、')}。資料源通常一兩天內會補上；若是臨時休市，把日期加進 scripts/config.json 的 closed`)
+  const thin = Math.min(...ctx.mk.D.count.slice(t - 60, t + 1)); if (thin < 485) stop(`標普 500 成分股只有 ${thin} 檔有價，數據不完整，晚一點再跑`)
+
+  const s = B.scanWeek(ctx, week, { ...g.scanSrc, late: [] }); s.missing = g.missing; s.built = new Date().toISOString()
+  const before = D.tryLoad(D.scanPath(week))
+  if (before && !opt.force && before.asof === s.asof && (before.missing?.length ?? 0) < s.missing.length) stop(`這次有來源取不到（${s.missing.join('；')}），而 ${week} 之前已有較完整的掃描，所以保留舊檔。要覆寫就加 --force`)
+  D.saveScan(week, s)
+  // long-run series: refresh the last three years or so, keep what is older
+  const first = ctx.ends[Math.max(0, ctx.ends.findIndex((e) => e[0] === week) - 155)][0], all = ctx.ends.map((e) => e[0]).filter((f) => f >= first && f <= week), i0 = Math.max(260, t - 755)
+  const old = known && known.w.at(-1) > week ? null : known, m = D.mergeWeekly(known, all, B.weeklySeries(ctx, all, g.src)), fed = B.fedOdds(ctx, week, last, g.cfg.fomc, g.src)
+  if (!known || old) {
+    const pc = [...(known?.pc?.d ?? []).map((d, i) => [d, known.pc.t[i], known.pc.e[i]]), ...g.pc].sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-520), cp = g.src.fred.get(B.FRED.cp)
+    D.saveSeries({ ...m, d: B.dailySeries(ctx, i0, t), pc: { d: pc.map((x) => x[0]), t: pc.map((x) => x[1]), e: pc.map((x) => x[2]) }, cp: cp ? { m: cp.map((x) => x[0].slice(0, 7)), v: cp.map((x) => x[1]) } : known?.cp, fed: [...(known?.fed ?? []).filter((x) => x.w !== week), ...(fed ? [fed] : [])].sort((a, b) => (a.w < b.w ? -1 : 1)).slice(-60) })
+  }
+  saveUniverse(g.stock, g.industry); D.buildIndex()
+  const fomc = g.cfg.fomc.at(-1); if (Date.parse(fomc) - Date.parse(last) < 200 * 864e5) say(`\n提醒：scripts/config.json 的 fomc 只到 ${fomc}，到 federalreserve.gov 查下一年的會議日期補上`)
+  say('\n' + brief(week)); if (g.missing.length) say(`\n注意，這次取不到：${g.missing.join('；')}`)
+  say(`\n已寫入 data/weeks/${week}.scan.js。打開 index.html 就看得到數字；文字分析寫在 data/weeks/${week}.report.js`)
+}
+
+try {
+  if (cmd === 'scan') await scan()
+  else if (cmd === 'brief') say(brief(opt.week ? fridayOf(opt.week) : scanned()))
+  else if (cmd === 'new') { const w = opt.week ? fridayOf(opt.week) : scanned(); draft(w, opt.force); say(`已開好 data/weeks/${w}.report.js，填好後執行 node scripts/weekly.mjs check`) }
+  else if (cmd === 'check') {
+    const w = opt.week ? fridayOf(opt.week) : D.weekList().at(-1), { errors, warnings } = checkReport(w)
+    for (const x of warnings) say(`提醒：${x}`); for (const x of errors) say(`要改：${x}`)
+    if (errors.length) stop(`${w} 的文字檔有 ${errors.length} 處要改，改好再跑一次`)
+    D.buildIndex(); say(`${w} 沒問題，data/index.js 已更新${warnings.length ? `（${warnings.length} 個提醒可看可不看）` : ''}`)
+  } else say('用法：\n  node scripts/weekly.mjs scan    下載數據並算出這一週\n  node scripts/weekly.mjs brief   再印一次重點\n  node scripts/weekly.mjs new     開一份空白的文字檔\n  node scripts/weekly.mjs check   檢查文字檔並更新目錄')
+} catch (e) { stop(e.message) }

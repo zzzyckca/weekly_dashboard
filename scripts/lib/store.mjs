@@ -1,0 +1,74 @@
+// Reads and writes the files under data/. They are JSON with one wrapping call, so the page can load them
+// with a plain <script> tag straight from disk, without a server.
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+export const DATA = process.env.WEEKLY_DATA || path.join(ROOT, 'data')
+export const WEEKS = path.join(DATA, 'weeks')
+export const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'))
+export const config = (name) => readJson(path.join(ROOT, 'scripts', name))
+
+/** Compact JSON, but one list item per line two levels down, so git shows what changed. */
+const lines = (v, depth) => {
+  if (!depth || v === null || typeof v !== 'object') return JSON.stringify(v)
+  const pack = (x) => (x !== null && typeof x === 'object' ? lines(x, depth - 1) : JSON.stringify(x))
+  if (Array.isArray(v)) return v.length && v.some((x) => x !== null && typeof x === 'object') ? `[\n${v.map(pack).join(',\n')}\n]` : JSON.stringify(v)
+  const k = Object.entries(v).filter((e) => e[1] !== undefined); return k.length ? `{\n${k.map(([a, b]) => `${JSON.stringify(a)}: ${pack(b)}`).join(',\n')}\n}` : '{}'
+}
+const write = (p, t) => { fs.mkdirSync(path.dirname(p), { recursive: true }); const tmp = p + '.tmp'; fs.writeFileSync(tmp, t); fs.renameSync(tmp, p) }
+const HEAD = /^\s*WEEKLY\.(\w+)\(\s*(?:"([\d-]+)"\s*,)?/
+
+/** The JSON inside a data file. Throws with a line number when it does not parse. */
+export const load = (p) => {
+  const t = fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''), m = HEAD.exec(t), name = path.relative(ROOT, p)
+  if (!m) throw new Error(`${name}：第一行必須是 WEEKLY.report("2026-12-25", { 這種格式`)
+  const end = t.lastIndexOf(')'); if (end < 0) throw new Error(`${name}：結尾缺少 )`)
+  const body = t.slice(m[0].length, end)
+  try { return { kind: m[1], week: m[2], data: JSON.parse(body) } } catch (e) {
+    const at = /position (\d+)/.exec(e.message), line = at ? t.slice(0, m[0].length + +at[1]).split('\n').length : null
+    throw new Error(`${name}${line ? ` 第 ${line} 行` : ''}：JSON 格式有錯（${e.message}）`)
+  }
+}
+export const tryLoad = (p) => (fs.existsSync(p) ? load(p).data : null)
+
+export const scanPath = (w) => path.join(WEEKS, `${w}.scan.js`)
+export const reportPath = (w) => path.join(WEEKS, `${w}.report.js`)
+export const saveScan = (w, d) => write(scanPath(w), `WEEKLY.scan("${w}", ${lines(d, 2)});\n`)
+export const saveReport = (w, d) => write(reportPath(w), `WEEKLY.report("${w}", ${JSON.stringify(d, null, 1)});\n`)
+export const saveSeries = (d) => write(path.join(DATA, 'series.js'), `WEEKLY.series(${lines(d, 2)});\n`)
+export const loadSeries = () => tryLoad(path.join(DATA, 'series.js'))
+export const loadIndex = () => tryLoad(path.join(DATA, 'index.js'))
+export const loadWatch = () => readJson(path.join(DATA, 'watchlist.json'))
+export const weekList = () => (fs.existsSync(WEEKS) ? [...new Set(fs.readdirSync(WEEKS).map((f) => /^(\d{4}-\d\d-\d\d)\.(scan|report)\.js$/.exec(f)?.[1]).filter(Boolean))].sort() : [])
+
+/** Chinese industry and theme names -> English, for the page to show side by side. Nasdaq's own wording, minus prefixes and asides. */
+const english = () => Object.fromEntries([...Object.entries(config('industry-names.json')).map(([en, zh]) => [zh, en.replace(/^(Biotechnology|Computer Software): ?|^Services-/, '').replace(/ ?\([^)]*\)/g, '').replace(/:(?=\S)/, ': ').replace('oil Co', 'Oil Co').replace('Resarch', 'Research').replace('RETAIL', 'Retail').replace('peripheral equipment', 'Peripheral Equipment')]), ...Object.entries(config('config.json').themeEnglish ?? {})])
+const PHASE = { success: 0, warning: 1, danger: 2 }
+/** data/index.js: the list of weeks, each with the few numbers that the front page, the bubble page and the history page compare across weeks. */
+export const buildIndex = () => {
+  const old = loadIndex() ?? {}, names = old.bubbleItems ?? [], weeks = []
+  for (const w of weekList()) {
+    const got = tryLoad(reportPath(w)), r = got && (got.changeNote || got.metrics?.indices) ? got : null, s = tryLoad(scanPath(w)), o = { w, report: r ? 1 : 0, scan: s ? 1 : 0 } // a blank draft does not count
+    if (r) {
+      const items = r.bubble?.items ?? []; for (const x of items) { const k = x.metric.replace(/\s/g, ''); if (!names.some((n) => n.replace(/\s/g, '') === k)) names.push(x.metric) }
+      const ph = [null, null, null]; for (const p of r.macro?.phases ?? []) { const k = Object.keys(PHASE).find((q) => p.color?.includes(q)); if (k) ph[PHASE[k]] = p.pct }
+      const act = r.tradingPlan?.scenarios?.find((x) => x.active)
+      Object.assign(o, { label: r.label ?? r.date, note: r.changeNote ?? '', head: r.verdict?.headline ?? '', expo: r.verdict?.exposure ?? '', phases: ph.includes(null) ? null : ph, bubble: items.length ? items.reduce((a, x) => a + x.score, 0) : null, items: names.map((n) => items.find((x) => x.metric.replace(/\s/g, '') === n.replace(/\s/g, ''))?.score ?? null), active: act ? { t: act.title, p: act.prob, tone: act.tone } : null, out: r.tradingPlan?.lastWeekOutcome ? { t: r.tradingPlan.lastWeekOutcome.scenarioTitle, hit: r.tradingPlan.lastWeekOutcome.hit ? 1 : 0, note: r.tradingPlan.lastWeekOutcome.note } : null, flag: r.dataNote ? 1 : 0 })
+    }
+    if (s) Object.assign(o, { asof: s.asof, state: s.state, spy: s.tick?.SPY?.w ?? null, c: s.tick?.SPY?.c ?? null, ok: s.checks?.filter((x) => x.ok).length ?? null, of: s.checks?.filter((x) => x.ok !== null).length ?? null, chk: s.checks?.map((x) => x.ok ?? '-').join('') ?? '' })
+    weeks.push(o)
+  }
+  for (const o of weeks) if (o.items) while (o.items.length < names.length) o.items.push(null)
+  const d = { bubbleItems: names, bubbleTrend: old.bubbleTrend ?? [], watch: loadWatch().tickers, en: english(), weeks }
+  write(path.join(DATA, 'index.js'), `WEEKLY.index(${lines(d, 2)});\n`)
+  return d
+}
+
+/** New weekly values over the stored ones; a null never replaces a number. */
+export const mergeWeekly = (old, fridays, v) => {
+  const all = [...new Set([...(old?.w ?? []), ...fridays])].sort(), out = {}, at = new Map(fridays.map((d, i) => [d, i])), was = new Map((old?.w ?? []).map((d, i) => [d, i]))
+  for (const k of new Set([...Object.keys(old?.v ?? {}), ...Object.keys(v)])) out[k] = all.map((d) => { const a = at.has(d) ? v[k]?.[at.get(d)] ?? null : null; return a ?? (was.has(d) ? old.v[k]?.[was.get(d)] ?? null : null) })
+  return { w: all, v: out }
+}

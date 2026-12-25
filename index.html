@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>美股週報</title>
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/app.css">
+<script>try { const t = JSON.parse(localStorage.getItem('weekly-ui'))?.theme; if (t) document.documentElement.dataset.theme = t } catch { /* follow the system */ }</script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="bar">
+    <a class="brand" href="#">美股週報</a>
+    <span id="asof"></span>
+    <div id="when"></div>
+    <button id="theme" type="button" aria-label="切換深色或淺色"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 2a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
+  </div>
+  <div id="ribbon"></div>
+  <p class="key">每格一週，可以點。顏色是站上 50 日線的成分股比例<span class="ramp"><b>少</b><i style="--p:0"></i><i style="--p:25"></i><i style="--p:50"></i><i style="--p:75"></i><i style="--p:100"></i><b>多</b></span>白線是 SPY</p>
+</div></header>
+<nav aria-label="分頁"><div id="tabs" class="wrap"></div></nav>
+<main id="page" class="wrap"></main>
+<footer class="wrap">
+  <details>
+    <summary>怎麼更新</summary>
+    <p>每週六或週日，在這個資料夾開 Claude Code，執行 <code>/weekly-update</code>。它會先算數字，再寫這一週的分析，完成後重新整理這一頁就看得到。</p>
+    <p>不用 Claude 也可以只更新數字：在這個資料夾開終端機，執行 <code>node scripts/weekly.mjs scan</code>。需要 Node 18 或以上，不用安裝其他東西。</p>
+    <p>要加減持倉或觀察名單，改 <code>data/watchlist.json</code>。</p>
+  </details>
+  <details>
+    <summary>數據來源與定義</summary>
+    <dl>
+      <dt>週</dt><dd>以每週最後一個交易日的收市價為準，和前一週最後一個交易日比較。</dd>
+      <dt>站上均線的比例</dt><dd>標普 500 當天的成分股，收市價（還原股息）高於自己的 20、50、200 日平均的檔數占比。其他網站的算法不同，可能相差幾個百分點。</dd>
+      <dt>領先股</dt><dd>三個月漲幅排在前 20%，離 52 週高不超過 15%，並且高於 21 日 EMA 和 50 日線。名單只看市值 20 億美元以上、每日成交 2,000 萬美元以上的美股。</dd>
+      <dt>超跌、偏弱、中性、強勢</dt><dd>超跌是站上 20 日線的不到 20%。其餘看站上 50 日線的比例：少於 40% 是偏弱，多於 65% 是強勢，中間是中性。</dd>
+      <dt>市寬推力</dt><dd>上漲股票比例的 10 日 EMA，在十日內由 40% 以下升到 61.5%。</dd>
+      <dt>輪動圖</dt><dd>ETF 週線收市除以 SPY，取 3 週 EMA，再除以它自己的 10 週平均，乘 100，就是相對強度。直軸是相對強度除以上一週的相對強度，再乘 100。</dd>
+      <dt>來源</dt><dd>美股日線：GitHub 上的 jiaren19/market-data（來自 Yahoo）。ETF、期貨：Yahoo Finance。利率與信用利差：美國財政部、FRED。Put/Call：Cboe。行業分類：Nasdaq。都是免費公開數據，偶爾會遲到或出錯。</dd>
+    </dl>
+  </details>
+  <p>歷史統計和個人研究筆記，不是投資建議。</p>
+</footer>
+<div id="tip" role="tooltip" hidden></div>
+<script src="assets/core.js"></script>
+<script src="data/index.js"></script>
+<script src="data/series.js"></script>
+<script src="assets/charts.js"></script>
+<script src="assets/tabs.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

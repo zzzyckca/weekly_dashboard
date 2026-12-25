@@ -1,0 +1,26 @@
+{
+  "說明": "每週掃描會替這裡的每一檔算數字。holding: true 是持倉，週報會寫處理方式；其餘只看表現。y 是 Yahoo 代號，與 t 相同就不用寫。",
+  "tickers": [
+    { "t": "SPY", "n": "標普 500", "holding": true },
+    { "t": "QQQ", "n": "那斯達克 100", "holding": true },
+    { "t": "DIA", "n": "道瓊工業", "holding": true },
+    { "t": "IWM", "n": "羅素 2000", "holding": true },
+    { "t": "MSFT", "n": "微軟", "holding": true },
+    { "t": "NVDA", "n": "NVIDIA", "holding": true },
+    { "t": "TSLA", "n": "特斯拉", "holding": true },
+    { "t": "SPCX", "n": "SpaceX", "holding": true },
+    { "t": "SPXY", "y": "SPXY.NE", "n": "SpaceX 槓桿 ETF（加元）", "holding": true },
+    { "t": "XLE", "n": "能源", "holding": true },
+    { "t": "XLF", "n": "金融", "holding": true },
+    { "t": "XLI", "n": "工業", "holding": true },
+    { "t": "GLD", "n": "黃金", "holding": true },
+    { "t": "TLT", "n": "長年期美債", "holding": true },
+    { "t": "IBIT", "n": "比特幣 ETF", "holding": true },
+    { "t": "SOXX", "n": "半導體" },
+    { "t": "AAPL", "n": "Apple" },
+    { "t": "AMZN", "n": "Amazon" },
+    { "t": "GOOGL", "n": "Alphabet" },
+    { "t": "META", "n": "Meta" },
+    { "t": "XLU", "n": "公用事業" }
+  ]
+}
