@@ -234,6 +234,14 @@ export const buildMarket = ({ bars, ix, members, info, themes, revenue }) => {
     return out
   }
 
+  const dual = new Set(['GOOGL', 'GOOG', 'FOX', 'FOXA', 'NWS', 'NWSA']) // the screener gives each share class the whole company's value
+  /** Each index member's share of the index by market value (m, percent), its own week (w) and the percentage points it added (c). Estimated. */
+  const weights = (t, w1) => {
+    const wk = (k) => pct(S.get(k).c[t], S.get(k).c[w1]), capAt = (k) => { const c = info.get(k)?.cap; return c ? ((dual.has(k) ? c / 2 : c) * S.get(k).c[w1]) / S.get(k).c[n - 1] : NaN }
+    const caps = spx.filter(([, f]) => f[t]).map(([k]) => k).filter((k) => Number.isFinite(wk(k))).map((k) => [k, capAt(k)]).filter((x) => x[1] > 0), tot = caps.reduce((a, x) => a + x[1], 0)
+    return caps.map(([k, c]) => ({ s: k, w: r2(wk(k)), c: (c / tot) * wk(k), m: (100 * c) / tot }))
+  }
+
   /** The whole scan as of day index t. weekEnds: day indexes of each week's last session, oldest first, ending with t. */
   const at = (t, weekEnds) => {
     const back = (k) => weekEnds[weekEnds.length - 1 - k], w1 = back(1), w4 = back(4), mon = w1 + 1
@@ -244,13 +252,10 @@ export const buildMarket = ({ bars, ix, members, info, themes, revenue }) => {
     // The week inside the index
     const spy = S.get('SPY'), wk = (k) => pct(S.get(k).c[t], S.get(k).c[w1]), memb = spx.filter(([, f]) => f[t]).map(([k]) => k).filter((k) => Number.isFinite(wk(k)))
     const mv = memb.map((k) => ({ s: k, w: wk(k) })).sort((a, b) => b.w - a.w), vals = mv.map((x) => x.w), sw = wk('SPY'), h = vals.length >> 1
-    const dual = new Set(['GOOGL', 'GOOG', 'FOX', 'FOXA', 'NWS', 'NWSA']) // the screener gives each share class the whole company's value
-    const last = n - 1, capAt = (k) => { const c = info.get(k)?.cap; return c ? ((dual.has(k) ? c / 2 : c) * S.get(k).c[w1]) / S.get(k).c[last] : NaN }
-    const caps = memb.map((k) => [k, capAt(k)]).filter((x) => x[1] > 0), tot = caps.reduce((a, x) => a + x[1], 0)
-    const con = caps.map(([k, c]) => ({ s: k, w: r2(wk(k)), c: (c / tot) * wk(k) })).sort((a, b) => b.c - a.c)
+    const con = weights(t, w1).sort((a, b) => b.c - a.c)
     const bySec = SECTORS.map(([g, , , zh]) => ({ zh, c: r2(con.filter((x) => sectorOf(x.s) === g).reduce((a, x) => a + x.c, 0)) })).sort((a, b) => b.c - a.c)
     const tidy = (x) => ({ s: x.s, n: info.get(x.s)?.name ?? x.s, w: r2(x.w), c: x.c === undefined ? undefined : r2(x.c) })
-    const week = { n: memb.length, up: r1((100 * vals.filter((x) => x > 0).length) / vals.length), beat: r1((100 * vals.filter((x) => x > sw).length) / vals.length), median: r2(vals.length % 2 ? vals[h] : (vals[h] + vals[h - 1]) / 2), best: mv.slice(0, 8).map(tidy), worst: mv.slice(-8).reverse().map(tidy), sectors: tot ? bySec : [], sum: r2(con.reduce((a, x) => a + x.c, 0)), push: con.slice(0, 6).map(tidy), drag: con.slice(-6).reverse().map(tidy) }
+    const week = { n: memb.length, up: r1((100 * vals.filter((x) => x > 0).length) / vals.length), beat: r1((100 * vals.filter((x) => x > sw).length) / vals.length), median: r2(vals.length % 2 ? vals[h] : (vals[h] + vals[h - 1]) / 2), best: mv.slice(0, 8).map(tidy), worst: mv.slice(-8).reverse().map(tidy), sectors: con.length ? bySec : [], sum: r2(con.reduce((a, x) => a + x.c, 0)), push: con.slice(0, 6).map(tidy), drag: con.slice(-6).reverse().map(tidy) }
 
     const secs = groups(spx.map(([k]) => k), sectorOf, inSpx, spxLeaders, t, [w1, w4], 5).filter((x) => GICS.has(x.g)).map((x) => { const i = SECTORS.findIndex((s) => s[0] === x.g); return { ...x, g: SECTORS[i][3], id: SECTORS[i][1], etf: SECTORS[i][2], p20: r1(sec20[i][t]), p20w: r1(sec20[i][w1]) } })
     const inds = groups(liquid, (k) => info.get(k)?.industry, inWide, leaders, t, [w1, w4], 10, weekEnds.slice(-8)).sort((a, b) => b.now - a.now || b.n - a.n)
@@ -282,7 +287,24 @@ export const buildMarket = ({ bars, ix, members, info, themes, revenue }) => {
       sectors: secs, industries: inds, themes: themesOut, stocks, gone, fresh: stocks.filter((x) => x.wks === 1).length, grid,
     }
   }
-  return { D, S, at, leaders, wideDaily, follow, spx, sec20, thrust, groups, spxLeaders, sectorOf, liquid, inSpx, inWide, info }
+  /**
+   * Every stock behind the sector, industry and theme tables of a finished scan M. One row per stock:
+   * [symbol, industry no., sector no., week %, four weeks %, rank among all stocks, rank inside the index, % off the 52-week high, marks, points added to the index, % of the index]
+   * Ranks are the share of stocks with a smaller three-month gain. Marks add up: 1 within 15% of the high, 2 above the 21-day EMA, 4 above the 50-day line, 8 above the 20-day line, 16 too new to have one.
+   * A leader has a rank of 80 or more and marks 1, 2 and 4, so these rows give the same counts as the tables.
+   */
+  const detail = (t, weekEnds, M) => {
+    const w1 = weekEnds[weekEnds.length - 2], w4 = weekEnds[weekEnds.length - 5], ind = M.industries.map((x) => x.g), no = new Map(ind.map((g, i) => [g, i])), sec = SECTORS.map((x) => x[2])
+    const inTheme = Object.fromEntries(themes.filter(([g]) => M.themes.some((x) => x.g === g)).map(([g, q]) => [g, q.filter((k) => S.has(k) && info.get(k)?.liquid && inWide(k, t))]))
+    const wide = ranks('r63', t), index = pctRank([...big].filter(([, f]) => f[t]).map(([k]) => [k, S.get(k).r63[t]])), add = new Map(weights(t, w1).map((x) => [x.s, x])), whole = (x) => (Number.isFinite(x) ? Math.floor(x) : null)
+    const indOf = (k) => (info.get(k)?.liquid && inWide(k, t) ? no.get(info.get(k).industry) ?? -1 : -1), secOf = (k) => (inSpx(k, t) ? SECTORS.findIndex((x) => x[0] === sectorOf(k)) : -1), listed = new Set(Object.values(inTheme).flat())
+    const rows = [...S.keys()].filter((k) => listed.has(k) || indOf(k) >= 0 || secOf(k) >= 0).sort().map((k) => {
+      const s = S.get(k), a = s.a[t], x = add.get(k)
+      return [k, indOf(k), secOf(k), r1(pct(a, s.a[w1])), r1(pct(a, s.a[w4])), whole(wide.get(k)), secOf(k) < 0 ? null : whole(index.get(k)), r1(pct(a, s.hi[t])), (a >= 0.85 * s.hi[t] ? 1 : 0) + (a > s.e21[t] ? 2 : 0) + (a > s.s50[t] ? 4 : 0) + (a > s.s20[t] ? 8 : 0) + (s.s20[t] === s.s20[t] ? 0 : 16), x ? Math.round(x.c * 1000) / 1000 : null, x ? r2(x.m) : null]
+    })
+    return { sec, ind, themes: inTheme, rows }
+  }
+  return { D, S, at, detail, leaders, wideDaily, follow, spx, sec20, thrust, groups, spxLeaders, sectorOf, liquid, inSpx, inWide, info }
 }
 
 // ---- ETFs: strength scores and weekly rotation ------------------------------------------

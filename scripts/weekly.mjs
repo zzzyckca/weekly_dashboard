@@ -33,7 +33,7 @@ const scan = async () => {
   const s = B.scanWeek(ctx, week, { ...g.scanSrc, late: [] }); s.missing = g.missing; s.built = new Date().toISOString()
   const before = D.tryLoad(D.scanPath(week))
   if (before && !opt.force && before.asof === s.asof && (before.missing?.length ?? 0) < s.missing.length) stop(`這次有來源取不到（${s.missing.join('；')}），而 ${week} 之前已有較完整的掃描，所以保留舊檔。要覆寫就加 --force`)
-  D.saveScan(week, s)
+  D.saveScan(week, s); D.saveStocks(week, B.stockWeek(ctx, week, s, g.hold)); D.saveNames(ctx.info)
   // long-run series: refresh the last three years or so, keep what is older
   const first = ctx.ends[Math.max(0, ctx.ends.findIndex((e) => e[0] === week) - 155)][0], all = ctx.ends.map((e) => e[0]).filter((f) => f >= first && f <= week), i0 = Math.max(260, t - 755)
   const old = known && known.w.at(-1) > week ? null : known, m = D.mergeWeekly(known, all, B.weeklySeries(ctx, all, g.src)), fed = B.fedOdds(ctx, week, last, g.cfg.fomc, g.src)

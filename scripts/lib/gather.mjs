@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as X from './sources.mjs'
 import * as B from './build.mjs'
-import { addDays, addMonths, fridayOf, sessions } from './calc.mjs'
+import { SECTORS, addDays, addMonths, fridayOf, sessions } from './calc.mjs'
 import { DATA, config, loadWatch, readJson } from './store.mjs'
 
 const UNIVERSE = path.join(DATA, 'universe.json')
@@ -45,12 +45,15 @@ export const gather = async ({ say, rows = 1100, day, putCallFrom, known }) => {
   const none = Object.entries(B.FRED).filter(([, id]) => !fred.has(id)).map((e) => e[1]); if (none.length) missing.push(`FRED：${none.join('、')}`); if (!nominal) missing.push('財政部殖利率（改用 FRED，會慢一天）')
   say(`    ${fred.size} 條${lap()}`)
 
-  say('4/4 Put/Call 比率（Cboe）、行業分類')
+  say('4/4 Put/Call 比率（Cboe）、行業分類、板塊 ETF 持股（State Street）')
   const have = new Set(known?.pc?.d ?? []), pc = await X.putCall(sessions(putCallFrom, day, cfg.closed).filter((d) => !have.has(d))), industry = (await X.industries()) ?? (missing.push('行業分類（沿用上次）'), new Map((fs.existsSync(UNIVERSE) ? readJson(UNIVERSE).rows : []).map((r) => [r[0], r[5]])))
   if (!pc.length && !have.has(day)) missing.push('Cboe Put/Call')
+  // State Street only publishes its latest file, so weights belong to the week that just ended and never to an older one
+  const days = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5, fresh = days(new Date().toISOString().slice(0, 10), day) < 8, got = fresh ? await X.holdings(SECTORS.map((s) => s[2])) : null, hold = got && days(got.d, day) < 8 ? got : null
+  if (fresh && !hold) missing.push('板塊 ETF 比重（State Street）')
   say(`    完成${lap()}`)
   const yields = B.mergeYields(fred, nominal, real), hy = fred.get(B.FRED.hy), ig = fred.get(B.FRED.ig)
-  return { cfg, stock, industry, missing, pc, src: { fred, yields }, scanSrc: { hy, ig, yields }, ctx: B.prepare({ stock, etf, long, config: cfg, names, industry, etfList, watch }) }
+  return { cfg, stock, industry, missing, pc, hold, src: { fred, yields }, scanSrc: { hy, ig, yields }, ctx: B.prepare({ stock, etf, long, config: cfg, names, industry, etfList, watch }) }
 }
 
 /** The market week a run is about: the last one whose final session has closed (New York time). */

@@ -35,8 +35,19 @@ export const tryLoad = (p) => (fs.existsSync(p) ? load(p).data : null)
 
 export const scanPath = (w) => path.join(WEEKS, `${w}.scan.js`)
 export const reportPath = (w) => path.join(WEEKS, `${w}.report.js`)
+export const stocksPath = (w) => path.join(WEEKS, `${w}.stocks.js`)
 export const saveScan = (w, d) => write(scanPath(w), `WEEKLY.scan("${w}", ${lines(d, 2)});\n`)
 export const saveReport = (w, d) => write(reportPath(w), `WEEKLY.report("${w}", ${JSON.stringify(d, null, 1)});\n`)
+/** The stocks behind the week's tables. A re-run that has no ETF weights keeps the ones already there. */
+export const saveStocks = (w, d) => {
+  const old = d.hold ? null : tryLoad(stocksPath(w)); if (old?.hold) { const was = new Map(old.rows.filter((r) => r[11] !== undefined).map((r) => [r[0], r[11]])); d.hold = old.hold; for (const r of d.rows) if (was.has(r[0])) r[11] = was.get(r[0]) }
+  write(stocksPath(w), `WEEKLY.stocks("${w}", ${lines(d, 2)});\n`)
+}
+/** Symbol -> company, for every stock any week lists. Names of stocks that are gone stay, because older weeks still show them. */
+export const saveNames = (info) => {
+  const p = path.join(DATA, 'names.js'), old = tryLoad(p) ?? {}, all = { ...old }; for (const [k, i] of info) if (i.name) all[k] = i.name
+  write(p, `WEEKLY.names(${lines(Object.fromEntries(Object.entries(all).sort((a, b) => (a[0] < b[0] ? -1 : 1))), 1)});\n`)
+}
 export const saveSeries = (d) => write(path.join(DATA, 'series.js'), `WEEKLY.series(${lines(d, 2)});\n`)
 export const loadSeries = () => tryLoad(path.join(DATA, 'series.js'))
 export const loadIndex = () => tryLoad(path.join(DATA, 'index.js'))
@@ -50,7 +61,7 @@ const PHASE = { success: 0, warning: 1, danger: 2 }
 export const buildIndex = () => {
   const old = loadIndex() ?? {}, names = old.bubbleItems ?? [], weeks = []
   for (const w of weekList()) {
-    const got = tryLoad(reportPath(w)), r = got && (got.changeNote || got.metrics?.indices) ? got : null, s = tryLoad(scanPath(w)), o = { w, report: r ? 1 : 0, scan: s ? 1 : 0 } // a blank draft does not count
+    const got = tryLoad(reportPath(w)), r = got && (got.changeNote || got.metrics?.indices) ? got : null, s = tryLoad(scanPath(w)), o = { w, report: r ? 1 : 0, scan: s ? 1 : 0, ...(fs.existsSync(stocksPath(w)) ? { stocks: 1 } : {}) } // a blank draft does not count
     if (r) {
       const items = r.bubble?.items ?? []; for (const x of items) { const k = x.metric.replace(/\s/g, ''); if (!names.some((n) => n.replace(/\s/g, '') === k)) names.push(x.metric) }
       const ph = [null, null, null]; for (const p of r.macro?.phases ?? []) { const k = Object.keys(PHASE).find((q) => p.color?.includes(q)); if (k) ph[PHASE[k]] = p.pct }

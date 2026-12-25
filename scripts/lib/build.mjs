@@ -94,6 +94,16 @@ export const scanWeek = (ctx, friday, { hy, ig, yields, late = [] } = {}) => {
   }
 }
 
+/** The stocks behind a finished scan's tables. hold: State Street's own weights, {d, w: {XLC: [[symbol, percent], ...]}}, or null. */
+export const stockWeek = (ctx, friday, scan, hold) => {
+  const { ends, mk, ix } = ctx, i = ends.findIndex((e) => e[0] === friday), we = ends.slice(Math.max(0, i - 120), i + 1).map((e) => e[1]), d = mk.detail(ends[i][1], we, scan), by = new Map(d.rows.map((r) => [r[0], r]))
+  if (hold) for (const [etf, list] of Object.entries(hold.w)) for (const [k, w] of list) {
+    const n = d.sec.indexOf(etf), r = by.get(k) ?? (d.rows.push([k, -1, n, null, null, null, null, null, 0, null, null]), d.rows.at(-1)) // held, but without a price of its own here
+    r[2] = n; r[11] = w
+  }
+  return { asof: ix[ends[i][1]], hold: hold?.d ?? null, ...d }
+}
+
 // ---- long-run series ---------------------------------------------------------------------------------------------
 
 /** Weekly values for the given Fridays. src: {fred: Map, yields: {y10: [[d, v]]...}} */

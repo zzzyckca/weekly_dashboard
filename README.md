@@ -36,9 +36,11 @@ node scripts/weekly.mjs scan
 | --- | --- | --- |
 | `index.html`、`assets/` | 頁面 | 改版才動 |
 | `data/weeks/日期.scan.js` | 該週的所有數字 | `scan` |
+| `data/weeks/日期.stocks.js` | 該週每個行業、板塊、主題裡的每一檔股票 | `scan` |
 | `data/weeks/日期.report.js` | 該週的文字分析 | Claude |
 | `data/series.js` | 十年每週、三年每日的長線數據 | `scan` |
 | `data/index.js` | 每週一行的目錄 | `scan` 和 `check` |
+| `data/names.js` | 股票代號對公司名 | `scan` |
 | `data/watchlist.json` | 持倉和觀察名單 | 你 |
 | `scripts/config.json` | 主題股名單、Fed 會議日期、臨時休市 | 你，每年年底補一次會議日期 |
 | `.agents/skills/weekly-update/skill.md` | `/weekly-update` 的步驟和寫法 | 想改週報風格就改這裡 |
@@ -63,6 +65,6 @@ node scripts/weekly.mjs scan
 
 ## 數據來源
 
-美股日線：GitHub [jiaren19/market-data](https://github.com/jiaren19/market-data)（來自 Yahoo）。ETF 和期貨：Yahoo Finance。利率與信用利差：美國財政部、FRED。Put/Call：Cboe。行業分類：Nasdaq。全部免費，不用帳號或金鑰。
+美股日線：GitHub [jiaren19/market-data](https://github.com/jiaren19/market-data)（來自 Yahoo）。ETF 和期貨：Yahoo Finance。板塊 ETF 的持股和比重：State Street。利率與信用利差：美國財政部、FRED。Put/Call：Cboe。行業分類：Nasdaq。全部免費，不用帳號或金鑰。
 
 歷史統計和個人研究筆記，不是投資建議。

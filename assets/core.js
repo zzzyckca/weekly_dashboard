@@ -1,11 +1,12 @@
 // Shared by every page: the data files call WEEKLY.*, everything else hangs off App.
 window.WEEKLY = {
-  weeks: {}, // week -> {scan, report}
+  weeks: {}, // week -> {scan, report, stocks}
   index(d) { this.toc = d }, series(d) { this.long = d },
   scan(w, d) { (this.weeks[w] ??= {}).scan = d }, report(w, d) { (this.weeks[w] ??= {}).report = d },
+  stocks(w, d) { (this.weeks[w] ??= {}).stocks = d }, names(d) { this.company = d },
 }
 window.App = (() => {
-  const A = { tabs: {}, live: {} }
+  const A = { tabs: {}, live: {}, inner: {} }
 
   // ---- text and numbers
   A.esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
@@ -65,12 +66,25 @@ window.App = (() => {
   /** Part of a page that redraws by itself. */
   A.block = (id, f) => { A.live[id] = f; return `<div data-live="${id}">${f()}</div>` }
 
-  /** cols: {t: heading, f: row => html, v: row => sort value, c: class, tip}. A column without v cannot be sorted by. */
-  A.table = ({ id, cols, rows, sort, dir = -1, limit = 0, cls = '', live, unit = '檔', mark }) => {
+  /** Rows the reader has opened, as "table|row". They stay open while sorting, filtering or moving to another week. */
+  const opened = new Set(), under = (n, html) => `<tr class="sub"><td colspan="${n}"><div class="in">${html}</div></td></tr>`
+  A.toggle = (b) => {
+    const k = b.dataset.open, tr = b.closest('tr'), i = k.indexOf('|'), on = !opened.has(k); opened[on ? 'add' : 'delete'](k); b.setAttribute('aria-expanded', on); tr.classList.toggle('open', on)
+    if (on) tr.insertAdjacentHTML('afterend', A.inner[k.slice(0, i)](k.slice(i + 1))); else tr.nextElementSibling?.remove()
+  }
+
+  /** cols: {t: heading, f: row => html, v: row => sort value, c: class, tip}. A column without v cannot be sorted by.
+   *  inner: {key: row => name, body: row => html, tip: row => text} makes every row open to show what is behind it. */
+  A.table = ({ id, cols, rows, sort, dir = -1, limit = 0, cls = '', live, unit = '檔', mark, inner }) => {
+    if (inner) A.inner[id] = (key) => { const r = rows.find((q) => inner.key(q) === key); return r ? under(cols.length, inner.body(r)) : '' }
+    const line = (r) => {
+      const k = inner && `${id}|${inner.key(r)}`, on = !!k && opened.has(k), c = [mark?.(r) && 'now', k && 'has', on && 'open'].filter(Boolean).join(' '), cell = (q, i) => (k && !i ? `<button type="button" class="op" data-open="${A.esc(k)}" aria-expanded="${on}" data-tip="${A.esc(inner.tip(r))}">${q.f(r)}</button>` : q.f(r))
+      return `<tr${c ? ` class="${c}"` : ''}>${cols.map((q, i) => `<td class="${q.c ?? ''}">${cell(q, i)}</td>`).join('')}</tr>${on ? A.inner[id](inner.key(r)) : ''}`
+    }
     const [k, way] = A.ui(`sort-${id}`, [sort, dir]), col = cols[k], by = col?.v
     const list = by ? [...rows].sort((a, b) => { const x = by(a), y = by(b); return nil(x) ? 1 : nil(y) ? -1 : (x < y ? -1 : x > y ? 1 : 0) * way }) : rows, show = limit ? Math.max(limit, A.ui(`more-${id}`, 0)) : list.length
     const head = cols.map((c, i) => `<th class="${c.c ?? ''}"${c.tip ? ` data-tip="${A.esc(c.tip)}"` : ''}${by && i === k ? ` aria-sort="${way < 0 ? 'descending' : 'ascending'}"` : ''}>${c.v ? `<button type="button" data-sort="${id}" data-i="${i}" data-dir="${i === k ? -way : c.up ? 1 : -1}" data-live-of="${live ?? ''}">${c.t}</button>` : c.t}</th>`).join('')
-    return `<div class="tw"><table class="${cls}"><thead><tr>${head}</tr></thead><tbody>${list.slice(0, show).map((r) => `<tr${mark?.(r) ? ' class="now"' : ''}>${cols.map((c) => `<td class="${c.c ?? ''}">${c.f(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${list.length > show ? `<button type="button" class="more" data-more="${id}" data-n="${show + 50}" data-live-of="${live ?? ''}">再顯示 ${Math.min(50, list.length - show)} ${unit}（共 ${list.length}）</button>` : ''}`
+    return `<div class="tw${inner ? ' box' : ''}"><table class="${cls}"><thead><tr>${head}</tr></thead><tbody>${list.slice(0, show).map(line).join('')}</tbody></table></div>${list.length > show ? `<button type="button" class="more" data-more="${id}" data-n="${show + 50}" data-live-of="${live ?? ''}">再顯示 ${Math.min(50, list.length - show)} ${unit}（共 ${list.length}）</button>` : ''}`
   }
   /** One shaded cell; p from 0 to 100. */
   A.heat = (p, t, tip = '', hue = '') => (nil(p) ? '<i class="hc na"></i>' : `<i class="hc ${hue} ${p >= 58 ? 'hi' : ''}" style="--p:${Math.max(0, Math.min(100, p)).toFixed(0)}"${tip ? ` data-tip="${A.esc(tip)}"` : ''}>${t}</i>`)

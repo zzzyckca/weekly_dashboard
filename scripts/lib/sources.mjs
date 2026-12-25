@@ -1,7 +1,7 @@
 // Where the numbers come from. Every source is free and needs no key.
 // Each function returns null (or skips the item) when the source cannot be reached, so one dead site never stops the week.
 import { execFile } from 'node:child_process'
-import { createGunzip } from 'node:zlib'
+import { createGunzip, inflateRawSync } from 'node:zlib'
 import { Readable } from 'node:stream'
 
 const UA = 'Mozilla/5.0'
@@ -10,28 +10,30 @@ const where = (url) => (MOCK ? `${MOCK}/${url.replace(/^https?:\/\//, '')}` : ur
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Some sites turn away Node's own connection but accept curl, which Windows 10+ and macOS both ship with.
-const curl = (url) => new Promise((ok) => execFile('curl', ['-sSL', '--compressed', '-m', '40', '-A', UA, '-w', '\n%{http_code}', url], { maxBuffer: 64e6, windowsHide: true }, (err, out) => {
-  if (err || !out) return ok({ status: 0, text: '' })
-  const i = out.lastIndexOf('\n'); ok({ status: +out.slice(i + 1), text: out.slice(0, i) })
+const curl = (url) => new Promise((ok) => execFile('curl', ['-sSL', '--compressed', '-m', '40', '-A', UA, '-w', '\n%{http_code}', url], { maxBuffer: 64e6, windowsHide: true, encoding: 'buffer' }, (err, out) => {
+  if (err || !out?.length) return ok({ status: 0 })
+  const i = out.lastIndexOf(10); ok({ status: +out.toString('latin1', i + 1), body: out.subarray(0, i) })
 }))
 
-/** Text of a page, or null. A 404 is an answer, not a failure: no retry. */
-export const text = async (url, { tries = 3 } = {}) => {
+/** What is behind an address, or null. A 404 is an answer, not a failure: no retry. */
+const get = async (url, tries, read, cut) => {
   const u = where(url)
   for (let i = 0; i < tries; i++) {
     if (i) await wait(700 * 2 ** i)
     try {
       const r = await fetch(u, { headers: { 'User-Agent': UA, Accept: '*/*' }, signal: AbortSignal.timeout(30000) })
-      if (r.ok) return await r.text()
+      if (r.ok) return await read(r)
       if (r.status === 404) return null
     } catch { /* try the other way */ }
     if (MOCK) continue
     const c = await curl(u)
-    if (c.status === 200) return c.text
+    if (c.status === 200) return cut(c.body)
     if (c.status === 404) return null
   }
   return null
 }
+export const text = (url, { tries = 3 } = {}) => get(url, tries, (r) => r.text(), (b) => b.toString('utf8'))
+const bytes = (url, { tries = 3 } = {}) => get(url, tries, async (r) => Buffer.from(await r.arrayBuffer()), (b) => b)
 
 /** Run jobs a few at a time. */
 export const pool = async (items, size, job) => {
@@ -165,4 +167,42 @@ export const putCall = async (days) => (await pool(days, 5, async (d) => {
 export const industries = async () => {
   const t = await text('https://raw.githubusercontent.com/zyhe16/top-us-stock-tickers/main/data/v2/tickers.csv'); if (!t?.startsWith('symbol')) return null
   return new Map(table(t).filter((r) => r.industry).map((r) => [r.symbol.replace(/[/.]/g, '-'), r.industry]))
+}
+
+// ---- what the sector ETFs hold: State Street's own daily files, one .xlsx each ------------------------------------
+
+/** The named files inside a zip archive, which is what an .xlsx is. */
+const unzip = (b, names) => {
+  const out = {}; let e = b.length - 22; while (e >= 0 && b.readUInt32LE(e) !== 0x06054b50) e--
+  if (e < 0) throw new Error('not a zip file')
+  for (let i = b.readUInt16LE(e + 10), p = b.readUInt32LE(e + 16); i > 0; i--) {
+    const n = b.readUInt16LE(p + 28), at = b.readUInt32LE(p + 42), name = b.toString('utf8', p + 46, p + 46 + n)
+    if (names.includes(name)) { const s = at + 30 + b.readUInt16LE(at + 26) + b.readUInt16LE(at + 28), raw = b.subarray(s, s + b.readUInt32LE(p + 20)); out[name] = (b.readUInt16LE(p + 10) ? inflateRawSync(raw, { maxOutputLength: 32e6 }) : raw).toString('utf8') }
+    p += 46 + n + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32)
+  }
+  return out
+}
+const plain = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&amp;/g, '&')
+/** Rows of a workbook's first sheet: [{A: text, B: text, ...}, ...] */
+const sheet = (b) => {
+  const z = unzip(b, ['xl/worksheets/sheet1.xml', 'xl/sharedStrings.xml']), words = [...(z['xl/sharedStrings.xml'] ?? '').matchAll(/<si>(.*?)<\/si>/gs)].map((m) => plain([...m[1].matchAll(/<t[^>]*>(.*?)<\/t>/gs)].map((t) => t[1]).join('')))
+  return [...z['xl/worksheets/sheet1.xml'].matchAll(/<row [^>]*?(?:\/>|>(.*?)<\/row>)/gs)].map((r) => {
+    const o = {}
+    for (const c of (r[1] ?? '').matchAll(/<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>(.*?)<\/c>)/gs)) { const v = /<v>(.*?)<\/v>/s.exec(c[3] ?? '')?.[1], t = /<t[^>]*>(.*?)<\/t>/s.exec(c[3] ?? '')?.[1]; o[c[1]] = /t="s"/.test(c[2]) ? words[+v] ?? '' : plain(v ?? t ?? '') }
+    return o
+  })
+}
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+/** One fund's file: {d: day, list: [[symbol, percent], ...]}, stocks only, largest first. Throws when the file is not laid out as expected. */
+export const readHoldings = (b) => {
+  const rows = sheet(b), h = rows.findIndex((o) => Object.values(o).includes('Ticker') && Object.values(o).includes('Weight')), col = Object.fromEntries(Object.entries(rows[h]).map(([k, v]) => [v, k]))
+  const [, dd, mon, yy] = /(\d{1,2})-(\w{3})-(\d{4})/.exec(rows.slice(0, h).flatMap((o) => Object.values(o)).join(' ')), end = rows.findIndex((o, i) => i > h && !o[col.Name])
+  const list = rows.slice(h + 1, end < 0 ? undefined : end).filter((o) => /^[A-Z]{1,5}([./-][A-Z])?$/.test(o[col.Ticker]) && +o[col.Weight] > 0).map((o) => [o[col.Ticker].replace(/[./]/g, '-'), Math.round(+o[col.Weight] * 100) / 100]).sort((x, y) => y[1] - x[1])
+  if (list.length < 10 || list.reduce((a, x) => a + x[1], 0) < 95) throw new Error('holdings look incomplete')
+  return { d: `${yy}-${String(MONTHS.indexOf(mon) + 1).padStart(2, '0')}-${dd.padStart(2, '0')}`, list }
+}
+/** Weights inside the sector ETFs: {d: day, w: {XLC: [[symbol, percent], ...], ...}}, or null unless every fund answered. */
+export const holdings = async (etfs) => {
+  const got = await pool(etfs, 4, async (e) => { const b = await bytes(`https://www.ssga.com/us/en/intermediary/library-content/products/fund-data/etfs/us/holdings-daily-us-en-${e.toLowerCase()}.xlsx`, { tries: 2 }); try { return b && readHoldings(b) } catch { return null } })
+  return got.every(Boolean) ? { d: got.map((x) => x.d).sort()[0], w: Object.fromEntries(etfs.map((e, i) => [e, got[i].list])) } : null
 }

@@ -6,6 +6,7 @@
 
   // ---- files: plain script tags, because a page opened from disk may not fetch
   const load = (src) => new Promise((ok) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.append(s) }), asked = {}
+  const stocks = (w) => (asked[`${w}.stocks`] ??= Promise.all([load(`data/weeks/${w}.stocks.js`), W.company || (asked.names ??= load('data/names.js'))])).then(() => W.weeks[w]?.stocks) // only the rotation page needs them
   const week = (w) => { const e = W.toc.weeks.find((q) => q.w === w); if (!e) return Promise.resolve({}); return (asked[w] ??= Promise.all([e.scan && load(`data/weeks/${w}.scan.js`), e.report && load(`data/weeks/${w}.report.js`)])).then(() => W.weeks[w] ?? {}) }
 
   // ---- masthead
@@ -30,24 +31,26 @@
     return m.map((t) => `<p class="alert">${t}</p>`).join('')
   }
   const draw = (keep) => {
-    const y = scrollY, page = $('#page'); App.live = {}; hide()
+    const y = scrollY, page = $('#page'); App.live = {}; App.inner = {}; hide()
     try { page.innerHTML = cur.S ? warn(cur) + App.tabs[cur.tab](cur) : warn(cur) + `<p class="none">找不到 ${ymd(cur.w)} 的數字。執行 node scripts/weekly.mjs scan --week=${cur.w} 可以補算。</p>` } catch (e) { console.error(e); page.innerHTML = `<p class="alert">這一頁畫不出來：${esc(e.message)}</p>` }
     Charts.mount(page); Charts.sweep(); shell(); document.title = `${TABS.find((t) => t[0] === cur.tab)[1]}，${ymd(cur.w)}｜美股週報`; scrollTo(0, keep ? y : Math.min(y, page.offsetTop - $('#tabs').offsetHeight))
   }
   const route = async () => {
     const ws = W.toc.weeks, [a, b] = location.hash.slice(1).split('/'), i = Math.max(0, ws.some((q) => q.w === a) ? ws.findIndex((q) => q.w === a) : ws.length - 1), e = ws[i], pe = ws[i - 1], tab = App.tabs[b] ? b : 'overview'
-    const [now, old] = await Promise.all([week(e.w), pe ? week(pe.w) : {}]), same = cur && cur.w === e.w && cur.tab === tab
-    cur = { w: e.w, e, pe, tab, S: now.scan, R: now.report, PS: old.scan, PR: old.report, toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
+    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, tab === 'rotation' && e.stocks ? stocks(e.w) : null]), same = cur && cur.w === e.w && cur.tab === tab
+    cur = { w: e.w, e, pe, tab, K, S: now.scan, R: now.report, PS: old.scan, PR: old.report, toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
   }
 
   // ---- clicks
   const again = (el) => { const id = el.dataset.liveOf, box = id && document.querySelector(`[data-live="${id}"]`); if (box) { box.innerHTML = App.live[id](); Charts.mount(box); Charts.sweep() } else draw(true) }
   document.addEventListener('click', async (ev) => {
-    const el = ev.target.closest('button,rect.go'); if (!el) return; const d = el.dataset
+    const el = ev.target.closest('button,a,rect.go') ?? (getSelection().isCollapsed ? ev.target.closest('tr.has')?.querySelector('.op') : null); if (!el || el.tagName === 'A') return; const d = el.dataset
     if (d.go) location.hash = `${d.go}/${cur.tab}`
     else if (d.w) location.hash = `${d.w}/${cur.tab}`
     else if (d.ui) { App.set(d.ui, d.v); again(el) }
     else if (d.sort) { App.set(`sort-${d.sort}`, [+d.i, +d.dir]); again(el) }
+    else if (d.open) { App.toggle(el); hide() }
+    else if (d.rest !== undefined) { el.closest('.in').classList.add('full'); hide() }
     else if (d.more) { App.set(`more-${d.more}`, +d.n); again(el) }
     else if (d.pick) { const p = App.ui('rpick', []); App.set('rpick', p.includes(d.pick) ? p.filter((s) => s !== d.pick) : [...p, d.pick]); draw(true) }
     else if (d.all) { const l = [...document.querySelectorAll(d.all)], open = l.some((q) => !q.open); l.forEach((q) => { q.open = open }); el.textContent = open ? '全部收起' : '全部展開' }
@@ -72,10 +75,10 @@
     const c = e.target.closest?.('.chart'), t = e.target.closest?.('[data-tip]'), w = e.target.closest?.('#ribbon rect[data-w]'); if (on && on !== c) Charts.leave(on); on = c
     if (c) { const h = Charts.hover(c, e); return h ? show(h, e) : void (tip.hidden = true) }
     if (w) { const i = W.long.w.indexOf(w.dataset.w), q = W.toc.weeks.find((k) => k.w === w.dataset.w), s = W.long.v; return show(`<h6>${ymd(w.dataset.w)}</h6>${Charts.row('', 'SPY', `${num(s.spy[i])} ${App.chg(100 * (s.spy[i] / s.spy[i - 1] - 1))}`)}${Charts.row('', '站上 50 日線', `${num(s.p50[i], 0)}%`)}${q ? `<p>${App.txt(q.head || q.note || '')}</p>` : ''}`, e) }
-    if (t) return show(`<p>${esc(t.dataset.tip)}</p>`, e)
+    if (t) return show(t.dataset.tip.split('\n').map((l) => `<p>${esc(l)}</p>`).join(''), e)
     tip.hidden = true
   }
-  document.addEventListener('pointermove', move); document.addEventListener('pointerdown', move); document.addEventListener('scroll', hide, { passive: true }); document.documentElement.addEventListener('pointerleave', hide)
+  document.addEventListener('pointermove', move); document.addEventListener('pointerdown', move); document.addEventListener('scroll', hide, { passive: true }); document.documentElement.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') hide() }) // a tapped tooltip stays until the next tap or scroll
 
   // ---- start
   if (!W.toc?.weeks?.length) { $('#page').innerHTML = '<p class="alert">讀不到 data/index.js。確認整個資料夾都下載了，再執行 node scripts/weekly.mjs scan。</p>'; return }

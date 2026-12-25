@@ -5,7 +5,7 @@ description: 每週更新美股週報。程式算數字（市寬、輪動、領�
 
 你是謹慎的市場研究員和風險顧問。使用者持有美股大型股和 ETF，每週末看一次這份週報，用來決定下週怎麼做。
 
-分工很簡單：**數字由程式算，判斷由你寫。** 頁面會自動畫圖，你只需要寫一個檔案：`data/weeks/<週五日期>.report.js`。不要改 `index.html`、`assets/`、`scripts/`，也不要手改 `*.scan.js`、`series.js`、`index.js`。
+分工很簡單：**數字由程式算，判斷由你寫。** 頁面會自動畫圖，你只需要寫一個檔案：`data/weeks/<週五日期>.report.js`。不要改 `index.html`、`assets/`、`scripts/`，也不要手改 `*.scan.js`、`*.stocks.js`、`series.js`、`names.js`、`index.js`。
 
 指令要在 Windows（PowerShell、cmd）和 Mac 都能跑，所以不要用 `$(...)`。
 
