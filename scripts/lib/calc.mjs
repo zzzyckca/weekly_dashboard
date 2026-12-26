@@ -63,6 +63,9 @@ export const sessions = (a, b, closed = []) => {
   return out
 }
 
+/** The last value before place t. */
+const before = (x, t) => { let i = t - 1; while (i > 0 && !(x[i] === x[i])) i--; return x[i] }
+
 // ---- rolling helpers (same results as pandas) ------------------------------
 
 export const sma = (x, n) => {
@@ -277,11 +280,12 @@ export const buildMarket = ({ bars, ix, members, info, themes, revenue }) => {
       if (m < 20) return null
       let top = 0, dd = 0; for (let d = t - 62; d <= t; d++) { if (s.a[d] > top) top = s.a[d]; if (top && s.a[d] / top - 1 < dd) dd = s.a[d] / top - 1 }
       // where it stands among its averages of 10, 20 and 50 days, from the same prices as the close-up (Plan.short)
-      const days = []; for (let d = t; d >= 0 && days.length < 50; d--) if (s.c[d] === s.c[d]) days.unshift([ix[d], ...[s.o, s.h, s.l, s.c].map((v) => r2(v[d]))])
-      const p = Plan.look(days), av = p && Plan.short(p)
+      const days = []; for (let d = t; d >= 0 && days.length < 51; d--) if (s.c[d] === s.c[d]) days.unshift([ix[d], ...[s.o, s.h, s.l, s.c].map((v) => r2(v[d]))])
+      const av = Plan.short(days)
       let wks = 1; while (wks < weekEnds.length - 1 && wks < 26 && leaders(back(wks)).has(k)) wks++
+      let nd = 1; while (nd < 20 && leaders(t - nd).has(k)) nd++ // sessions on the list without a break
       const rs = rk.map((q) => q.get(k)), ok = rs.filter((x) => x !== undefined), rev = revenue?.(k, ix[t])
-      return { s: k, n: i.name, i: i.industry ?? '', g: sectorName(sectorOf(k)), c: r2(s.c[t]), w: r2(pct(s.a[t], s.a[w1])), rs1: Math.floor(rs[0]), rs3: Math.floor(rs[1]), rs6: rs[2] === undefined ? null : Math.floor(rs[2]), rs: r1(ok.reduce((a, b) => a + b, 0) / ok.length), off: r1(pct(s.a[t], s.hi[t])), dd: r1(100 * dd), adr: r1((100 * adr) / m), av, dv: Math.round(dv / dm / 1e6), wks, sp: inSpx(k, t) ? 1 : 0, rev: rev?.yoy ?? null, q: rev?.q ?? null }
+      return { s: k, n: i.name, i: i.industry ?? '', g: sectorName(sectorOf(k)), c: r2(s.c[t]), d1: r2(pct(s.c[t], before(s.c, t))), w: r2(pct(s.a[t], s.a[w1])), rs1: Math.floor(rs[0]), rs3: Math.floor(rs[1]), rs6: rs[2] === undefined ? null : Math.floor(rs[2]), rs: r1(ok.reduce((a, b) => a + b, 0) / ok.length), off: r1(pct(s.a[t], s.hi[t])), dd: r1(100 * dd), adr: r1((100 * adr) / m), av, dv: Math.round(dv / dm / 1e6), wks, nd, sp: inSpx(k, t) ? 1 : 0, rev: rev?.yoy ?? null, q: rev?.q ?? null }
     }).filter(Boolean).sort((a, b) => b.rs - a.rs)
     const gone = [...prev].filter((k) => !L.has(k)).map((k) => ({ s: k, n: info.get(k).name, i: info.get(k).industry ?? '', c: r2(S.get(k).c[t]), w: r2(pct(S.get(k).a[t], S.get(k).a[w1])) })).sort((a, b) => a.w - b.w)
     const gridWeeks = weekEnds.slice(-26)
@@ -324,23 +328,28 @@ export const rotation = (a, spy, weekEnds) => {
   const rs = Float64Array.from(weekEnds, (t) => a[t] / spy[t]), f = ema(rs, 3), m = sma(f, 10)
   return weekEnds.map((_, i) => { const x = (100 * f[i]) / m[i], p = (100 * f[i - 1]) / m[i - 1]; return [x, (100 * x) / p] })
 }
+/** The same by day, as StockCharts draws it: the 10-day mean of ETF/SPY over its 30-day mean, and that over its own 9-day mean, for the last days up to t. Null when prices are missing. */
+export const turning = (a, spy, t, days = 10) => {
+  const rs = (i) => a[i] / spy[i], mean = (f, i, n) => { let s = 0; for (let k = i - n + 1; k <= i; k++) s += f(k); return s / n }, x = (i) => (100 * mean(rs, i, 10)) / mean(rs, i, 30)
+  const p = Array.from({ length: days }, (_, k) => { const i = t - days + 1 + k, v = x(i); return [r2(v), r2((100 * v) / mean(x, i, 9))] }); return p.every((q) => q[0] !== null && q[1] !== null) ? p : null
+}
 export const quadrant = ([x, y]) => (!Number.isFinite(x + y) ? null : x >= 100 ? (y >= 100 ? 'lead' : 'weak') : y >= 100 ? 'imp' : 'lag')
 
 export const scanEtfs = ({ list, bars, ix, t, weekEnds, tail = 8 }) => {
   const A = new Map(), get = (s) => { if (!A.has(s) && bars.has(s)) { const x = align(bars.get(s), ix); for (let i = 1, g = 0; i < ix.length; i++) { if (x.raw[i] === x.raw[i]) g = 0; else if (++g <= 5) x.a[i] = x.a[i - 1] } A.set(s, x) } return A.get(s) }
-  const spy = get('SPY'), prior = weekEnds.slice(-5, -1).reverse(), w1 = prior[0], w4 = prior[3], rows = [], rrg = [], late = []
+  const spy = get('SPY'), prior = weekEnds.slice(-5, -1).reverse(), w1 = prior[0], w4 = prior[3], rows = [], rrg = [], rrgd = [], late = []
   for (const e of list) {
     const x = get(e.s); if (!x || !Number.isFinite(x.a[t])) { late.push(e.s); continue }
     if (!(x.raw[t] === x.raw[t])) late.push(e.s)
     let hi = -Infinity; for (let i = Math.max(0, t - 251); i <= t; i++) if (x.h[i] > hi) hi = x.h[i]
-    const row = { s: e.s, n: e.n, g: e.g, c: r2(x.c[t]), off: r1(pct(x.c[t], hi)), w: r2(pct(x.a[t], x.a[w1])), wp: r2(pct(x.c[t], x.c[w1])), w4: r2(pct(x.a[t], x.a[w4])) }
+    const row = { s: e.s, n: e.n, g: e.g, c: r2(x.c[t]), off: r1(pct(x.c[t], hi)), d1: r2(pct(x.c[t], before(x.c, t))), w: r2(pct(x.a[t], x.a[w1])), wp: r2(pct(x.c[t], x.c[w1])), w4: r2(pct(x.a[t], x.a[w4])) }
     for (const k of ['a', 'b']) row[k] = [t, ...prior].map((i) => r1(strength(x.a, i, LEGS[k])))
     const pts = e.s === 'SPY' ? null : rotation(x.a, spy.a, weekEnds)
     if (pts) { row.q = quadrant(pts[pts.length - 1]); row.q1 = quadrant(pts[pts.length - 2]) }
     rows.push(row)
-    if (pts && /broad|style|spdr/.test(e.g)) { const p = pts.slice(-tail).filter((v) => Number.isFinite(v[0] + v[1])).map((v) => [r2(v[0]), r2(v[1])]); if (p.length) rrg.push({ s: e.s, n: e.n, g: e.g, p }) }
+    if (pts && /broad|style|spdr/.test(e.g)) { const p = pts.slice(-tail).filter((v) => Number.isFinite(v[0] + v[1])).map((v) => [r2(v[0]), r2(v[1])]); if (p.length) rrg.push({ s: e.s, n: e.n, g: e.g, p }); const l = turning(x.a, spy.a, t); if (l) rrgd.push({ s: e.s, p: l }) }
   }
-  return { rows, rrg, late, get }
+  return { rows, rrg, rrgd, late, get }
 }
 
 // ---- one ticker for the holdings page and index table ---------------------------------------
@@ -357,7 +366,7 @@ export const ticker = (x, ix, t, weekEnds) => {
   let hi = -Infinity; for (let i = Math.max(0, t - 251); i <= t; i++) if (x.h[i] > hi) hi = x.h[i]
   const y0 = ix.findIndex((d) => d.slice(0, 4) === ix[t].slice(0, 4)) - 1
   const ch = (b) => r2(pct(x.c[e], prevClose(b)))
-  return { d: ix[e], o: wk[0], h: wk[1], l: wk[2], c: wk[3], w: ch(w(1)), w4: ch(w(4)), w13: weekEnds.length > 13 ? ch(w(13)) : null, ytd: y0 >= 0 ? ch(y0) : null, off: r1(pct(x.c[e], hi)), ma20: r2(mean(x.c, e, 20)), ma50: r2(mean(x.c, e, 50)), ma100: r2(mean(x.c, e, 100)), ma200: r2(mean(x.c, e, 200)), dc: ix.slice(w(1) + 1, t + 1).map((d, i) => r2(x.c[w(1) + 1 + i])), wc: weekEnds.slice(-52).map((i) => r2(prevClose(i))) }
+  return { d: ix[e], o: wk[0], h: wk[1], l: wk[2], c: wk[3], d1: ch(e - 1), w: ch(w(1)), w4: ch(w(4)), w13: weekEnds.length > 13 ? ch(w(13)) : null, ytd: y0 >= 0 ? ch(y0) : null, off: r1(pct(x.c[e], hi)), ma20: r2(mean(x.c, e, 20)), ma50: r2(mean(x.c, e, 50)), ma100: r2(mean(x.c, e, 100)), ma200: r2(mean(x.c, e, 200)), dc: ix.slice(w(1) + 1, t + 1).map((d, i) => r2(x.c[w(1) + 1 + i])), wc: weekEnds.slice(-52).map((i) => r2(prevClose(i))) }
 }
 
 // ---- volume at price, one day at a time. Adding days up and the value area are in assets/volume.js, which the page uses too ------------------

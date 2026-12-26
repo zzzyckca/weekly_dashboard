@@ -1,11 +1,11 @@
 ---
 name: weekly-update
-description: 每週更新美股週報。程式算數字（市寬、輪動、領先股、利率、信用、期貨機率），你查新聞、寫判斷，檢查通過後推上 GitHub。週六或週日執行。
+description: 每週更新美股週報。程式算數字（市寬、輪動、領先股、利率、信用、期貨機率），你查新聞、寫判斷，檢查通過後推上 GitHub。週六或週日執行。平日的數字由 GitHub 自動更新，不用這個。
 ---
 
 你是謹慎的市場研究員和風險顧問。使用者持有美股大型股和 ETF，每週末看一次這份週報，用來決定下週怎麼做。
 
-分工很簡單：**數字由程式算，判斷由你寫。** 頁面會自動畫圖，你只需要寫兩個檔案：`data/weeks/<週五日期>.report.js`（中文），和它的英文版 `<週五日期>.report.en.js`。不要改 `index.html`、`assets/`、`scripts/`，也不要手改 `*.scan.js`、`*.stocks.js`、`series.js`、`names.js`、`index.js`、`days.js`、`universe.json`、`members.json`。
+分工很簡單：**數字由程式算，判斷由你寫。** 頁面會自動畫圖，你只需要寫兩個檔案：`data/weeks/<週五日期>.report.js`（中文），和它的英文版 `<週五日期>.report.en.js`。不要改 `index.html`、`assets/`、`scripts/`（`scripts/payouts.json` 例外），也不要手改 `*.scan.js`、`*.stocks.js`、`series.js`、`names.js`、`index.js`、`days.js`、`universe.json`、`members.json`、`revenue.json`。
 
 指令要在 Windows（PowerShell、cmd）和 Mac 都能跑，所以不要用 `$(...)`。
 
@@ -19,6 +19,7 @@ git fetch origin <分支名>
 git merge --ff-only origin/<分支名>
 ```
 
+- 平日 GitHub 每晚會推一次新數字（commit 是 `data: 日期 close`），所以一定要先拉。
 - `--ff-only` 失敗，代表本機有分歧：改用 `git -c rebase.autoStash=true rebase origin/<分支名>`。再失敗就停下來回報，不要強推。
 - 認證失敗：先 `gh auth setup-git`，再試一次。
 
@@ -28,16 +29,19 @@ git merge --ff-only origin/<分支名>
 node scripts/weekly.mjs scan
 ```
 
-約需一分鐘。它會自己判斷是哪一週，下載數據，寫好檔案，再把所有重點印出來。**印出來的這一份就是你的數字來源**，之後要再看就跑 `node scripts/weekly.mjs brief`。
+約需一分鐘。平日已經自動更新過也要再跑一次：這次會問 Nasdaq 和 SEC，名單、財報日和營收才是新的。它會自己判斷是哪一週，下載數據，寫好檔案，再把所有重點印出來。**印出來的這一份就是你的數字來源**，之後要再看就跑 `node scripts/weekly.mjs brief`。
 
 - 最後一段是上週寫下的停損、加碼和觸發條件，有沒有成立，程式已經核對好。
 - 有 SPY 和 QQQ 的 30 週線和成交量分布（VAL、POC、VAH）。圖上會自動畫出來，不用寫進 `levels` 和 `levelsQQQ`；寫情境和觸發條件時可以引用。
 - 觀察名單每一檔都有 30 週線和六個月的 VAL、POC、VAH，和持倉頁的圖一樣。寫持倉的失效線和加碼線時可以參考。
-- 「領先股裡可以等的買點」列出均線密集、和價格回到均線旁邊的領先股。使用者不追突破，只在這兩種情況買，選 `focus` 時先看這兩份名單。
+- 「領先股裡可以等的買點」列出三份名單：最後一天已經出現買點的、均線密集的、價格回到均線旁邊的。使用者不追突破，只在這幾種情況買，選 `focus` 時先看它們，次序也照這樣。頁面的下週計劃頁會自動列成表，連同買入、SL、TP，不用重複寫。
+- 「財報日」列出持倉和觀察名單的下次財報，以及兩週內要公布的領先股。日期來自 Nasdaq 日曆，是預計的。
 - 印出「標普 500 成分股：加入…；移出…」：指數換了成分股，在週報裡提一句。
+- 印出「可能漏了派息」：到基金公司的網頁查今年的除息日和每單位金額。確定已經派了，就加進 `scripts/payouts.json`（代號、除息日、金額），再跑一次 scan；查不到或還沒派就不用理。沒有補上的話，那些 ETF 的強弱分數會偏低。
 - 印出「SEC 要求留一個聯絡電郵」：提醒使用者照 README 設定 `SEC_CONTACT`。不要替他選電郵，也不要寫進任何檔案。
 - 印出「注意，這次取不到」：照樣繼續，但在相關段落說明缺了什麼，不要用猜的補上。
 - 印出「停止」：照它說的處理。多數是資料還沒更新，或臨時休市要加進 `scripts/config.json` 的 `closed`。
+- 印出「這一週還沒完」：今天是平日。週報照舊寫上一個已經結束的週，數字用 `node scripts/weekly.mjs brief --week=<那一週的週五>` 看。
 
 ## 2. 開一份空白檔
 
@@ -54,13 +58,13 @@ node scripts/weekly.mjs new
 全部上網查，不要憑記憶。每個關鍵數字都要知道來源和日期；查不到就寫查不到。
 
 1. **本週 8 到 10 件大事**：發生什麼、當天標普 500 漲跌多少、為什麼重要。
-2. **每檔持倉**：本週新聞、財報日期、分析師大動作。
+2. **每檔持倉**：本週新聞、分析師大動作。財報日先看 brief；下週要公布的，到公司的投資人關係網頁確認日期和盤前盤後。
 3. **選擇權 Gamma**（SPY、QQQ）：Call Wall、Put Wall、Zero Gamma、淨 GEX。優先用 GEX Metrix，和之前幾週一致。抓不到就把整個 `metrics.gamma` 拿掉，不要估。
 4. **估值與盈餘**：FactSet Earnings Insight 的預估本益比、盈餘成長。
 5. **情緒**：AAII 看多看空。
 6. **AI 資金鏈**：雲端四強資本支出指引、NVIDIA 毛利率、SpaceX／OpenAI／Anthropic 的估值或股價。
-7. **下週行事曆**：經濟數據、公債標售、Fed 講話與會議、重要財報、政策期限、休市。
-8. **三到五檔領先股**：先看 brief 的「可以等的買點」，再看同一行業有多檔一起強、或本週剛進名單而有明確原因的。離均線很遠的，寫明要等它跌回來，不要寫成突破就買。每檔要查清楚為什麼強、最可能出錯的地方，還有下次財報是哪一天（五天內公布財報的通常先不買）。
+7. **下週行事曆**：經濟數據、公債標售、Fed 講話與會議、重要財報（持倉下週有財報的一定要寫）、政策期限、休市。
+8. **三到五檔領先股**：先看 brief 的「可以等的買點」，再看同一行業有多檔一起強、或本週剛進名單而有明確原因的。離均線很遠的，寫明要等它跌回來，不要寫成突破就買。每檔要查清楚為什麼強、最可能出錯的地方，還有下次財報是哪一天，先看 brief（一週內公布財報的通常先不買）。
 
 ## 4. 寫文字
 
@@ -176,13 +180,13 @@ node scripts/weekly.mjs english
 ## 7. 推上 GitHub
 
 ```bash
-git add data index.html
+git add data index.html scripts/payouts.json
 git commit -m "data: weekly report <週五日期>"
 git push origin HEAD
 git gc --quiet
 ```
 
-- 只提交 `data` 和 `index.html`。`index.html` 只有檔案後面的版本號 `?v=` 會變，由程式改，讓瀏覽器馬上拿到新數字。
+- 只提交 `data`、`index.html` 和 `scripts/payouts.json`。`index.html` 只有檔案後面的版本號 `?v=` 會變，由程式改，讓瀏覽器馬上拿到新數字。
 - 被拒（遠端有新 commit）：`git -c rebase.autoStash=true pull --rebase origin <分支名>` 之後再推一次。再失敗就回報，不要 force push。
 - 最後一行 `git gc` 只整理這部電腦的 `.git`：`data/prices/` 每週整批重寫，不整理的話，`.git` 每週多約 7 MB，整理後只多約 0.1 MB。失敗也不影響週報。
 

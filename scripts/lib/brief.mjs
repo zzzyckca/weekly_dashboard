@@ -10,7 +10,7 @@ export const cond = (c) => `${c.m} ${c.op} ${c.v}`
 
 export const brief = (w) => {
   const s = D.tryLoad(D.scanPath(w)); if (!s) throw new Error(`還沒有 ${w} 的掃描，先執行 node scripts/weekly.mjs scan`)
-  const list = D.weekList(), prev = list[list.indexOf(w) - 1], old = prev ? D.tryLoad(D.reportPath(prev)) : null, out = [], p = (...x) => out.push(x.join('')), T = s.tick, k = T.SPY
+  const list = D.weekList(), prev = list[list.indexOf(w) - 1], told = list.filter((x) => x < w && D.tryLoad(D.reportPath(x))).at(-1), old = told ? D.tryLoad(D.reportPath(told)) : null, out = [], p = (...x) => out.push(x.join('')), T = s.tick, k = T.SPY
   p(`===== ${w} 這一週的數字（${s.prev} 收市對 ${s.asof} 收市，${s.days.length} 個交易日）=====`)
   p(`\n[指數] `, ['SPY', 'QQQ', 'DIA', 'IWM', 'RSP', 'SOXX'].filter((x) => T[x]).map((x) => `${x} ${T[x].c} ${pc(T[x].w)}`).join('、'))
   p(`SPY 週高 ${k.h}、週低 ${k.l}，每日收市 ${k.dc.join(' / ')}；20日線 ${k.ma20}、50日線 ${k.ma50}、100日線 ${k.ma100}、200日線 ${k.ma200}；離52週高 ${pc(k.off, 1)}；日均成交是前50日的 ${Math.round(100 * s.vol)}%`)
@@ -30,11 +30,16 @@ export const brief = (w) => {
   const spdr = s.rrg.s.filter((x) => /spdr/.test(x.g)); p(`[輪動圖，週線] `, spdr.map((x) => { const e = s.etfs.find((q) => q.s === x.s), v = x.p.at(-1); return `${x.n} ${v[0].toFixed(1)}/${v[1].toFixed(1)} ${Q[e.q]}${e.q1 !== e.q ? `（上週${Q[e.q1]}）` : ''}` }).join('、'))
   const top = (g, key, n, d) => s.etfs.filter((e) => e.g.split(' ').includes(g) && e[key][0] !== null).sort((a, b) => d * (b[key][0] - a[key][0])).slice(0, n).map((e) => `${e.n} ${e[key][0]}`).join('、')
   for (const [g, n] of [['industry', '行業'], ['style', '風格'], ['country', '國家'], ['commod', '商品']]) p(`[強弱分數 ${n}] 短線最強 ${top(g, 'a', 4, 1)}；最弱 ${top(g, 'a', 4, -1)}；中線最強 ${top(g, 'b', 3, 1)}；最弱 ${top(g, 'b', 3, -1)}`)
+  if (s.unpaid?.length) p(`[可能漏了派息] 去年這時有派息，今年 Yahoo 還沒有記錄：${s.unpaid.map((k) => `${k} ${s.etfs.find((e) => e.s === k)?.n ?? ''}`.trim()).join('、')}`)
   p(`[細分行業領先股最多] `, s.industries.slice(0, 8).map((x) => `${x.g} ${x.k}/${x.n}（四週前 ${x.w4}%，近8週 ${x.h.join('-')}）`).join('、'))
   p(`[主題] `, s.themes.map((x) => `${x.g} ${x.k}/${x.n}（四週前 ${x.k4}）`).join('、'))
   const strict = s.stocks.filter((x) => x.rs1 >= 93 && x.rs3 >= 93 && (x.rs6 ?? 0) >= 93 && x.adr >= 2.5)
   p(`[領先股] 共 ${s.stocks.length} 檔，本週新入 ${s.fresh}、跌出 ${s.gone.length}；三段RS都≥93且日波幅≥2.5%的 ${strict.length} 檔：${strict.slice(0, 25).map((x) => `${x.s}(${x.i}${x.wks === 1 ? '，新' : ''})`).join('、')}`)
-  const near = (k) => { const l = s.stocks.filter((x) => Plan.ready[k](x.av)); return `${l.length} 檔${l.length ? `：${l.slice(0, 30).map((x) => x.s).join('、')}` : ''}` }; if (s.stocks.some((x) => x.av)) p(`[領先股裡可以等的買點] 均線密集（10、20、50 日線相距 1 個日波幅以內，收市就在旁邊）${near('tight')}；三條均線排好、價格回到均線旁邊 ${near('back')}`)
+  const near = (k) => { const l = s.stocks.filter((x) => Plan.ready[k](x.av)); return `${l.length} 檔${l.length ? `：${l.slice(0, 30).map((x) => x.s).join('、')}` : ''}` }; if (s.stocks.some((x) => x.av)) p(`[領先股裡可以等的買點] ${s.asof} 出現買點（盤中跌到均線，收市站回上面）${near('turn')}；均線密集（10、20、50 日線相距 1 個日波幅以內，收市就在旁邊）${near('tight')}；三條均線排好、價格回到均線旁邊 ${near('back')}`)
+  if (s.earn) { // Nasdaq's calendar, some seven weeks ahead
+    const at = new Map(Object.entries(s.earn.d).flatMap(([d, l]) => l.split(' ').map((q) => [q.replace(/[<>]$/, ''), d + (/<$/.test(q) ? ' 盤前' : />$/.test(q) ? ' 盤後' : '')]))), soon = (d) => Date.parse(d.slice(0, 10)) - Date.parse(s.asof) <= 14 * 864e5, list = (l) => l.filter((k) => at.has(k)).sort((a, b) => (at.get(a) < at.get(b) ? -1 : 1)).map((k) => `${k} ${at.get(k)}`).join('、') || '沒有'
+    p(`[財報日，Nasdaq 日曆的預計，查得到 ${s.earn.to} 為止] 持倉和觀察：${list(Object.keys(s.tick))}；兩週內要公布的領先股：${list(s.stocks.map((x) => x.s).filter((k) => at.has(k) && soon(at.get(k))))}`)
+  }
   const R = s.read; p(`\n[利率與信用] `, [['10Y', '10年期'], ['2Y', '2年期'], ['30Y', '30年期'], ['REAL10', '10年期實質'], ['HY', '高收益利差'], ['IG', '投資級利差'], ['VIX', 'VIX'], ['VIX3M', 'VIX3M'], ['DXY', '美元指數'], ['BRENT', '布蘭特'], ['BTC', '比特幣']].filter((x) => R[x[0]]).map(([a, n]) => `${n} ${R[a][0]}（上週 ${R[a][1]}、四週前 ${R[a][2]}${R[a][3] !== s.asof ? `，資料到 ${R[a][3].slice(5)}` : ''}）`).join('、'))
   const ser = D.loadSeries(), f = ser?.fed?.find((x) => x.w === w), f1 = ser?.fed?.find((x) => x.w === prev); if (f) p(`[Fed 會議機率，用聯邦基金期貨計，現時 ${f.lo}-${f.lo + 25}] `, f.m.slice(0, 4).map(([d, o]) => `${d}：${Object.entries(o).map(([a, b]) => `${a}-${+a + 25} ${b}%`).join('、')}`).join('；'), f1 ? `；上週 ${f1.m[0][0]}：${Object.entries(f1.m[0][1]).map(([a, b]) => `${a}-${+a + 25} ${b}%`).join('、')}` : '')
   if (ser?.pc) { const a = ser.pc.e.slice(-10), b = ser.pc.t.slice(-10), m = (x) => (x.reduce((q, y) => q + y, 0) / x.length).toFixed(2); p(`[Put/Call] ${ser.pc.d.at(-1)}：個股 ${ser.pc.e.at(-1)}（10日平均 ${m(a)}）、全部 ${ser.pc.t.at(-1)}（10日平均 ${m(b)}）`) }
@@ -42,7 +47,7 @@ export const brief = (w) => {
   const ch = D.tryLoad(D.chartsPath(w)), drawn = (t) => { const e = ch?.s[t]; return e ? [Volume.weekMean(Volume.unpack(e, ch.d), 30).week.at(-1)?.toFixed(2), e.p && Volume.profile(e.p[0], e.p[1], e.p.slice(5), e.p.slice(2, 5)).va.join('／')] : [] } // what the holdings page draws
   for (const x of watch) { const t = T[x.t]; p(`${x.holding ? '持' : '看'} ${x.t} `, t ? `${t.c} ${pc(t.w)}${t.from ? `（由 ${t.from} 起計）` : ''} ${pc(t.w4)} | ${t.h} ${t.l} | ${t.ma50 ?? '—'} ${drawn(x.t)[0] ?? '—'} ${t.ma200 ?? '—'} | ${drawn(x.t)[1] ?? '—'} | ${pc(t.off, 1)} | ${t.a ?? '—'}/${t.b ?? '—'} | 每日收市 ${t.dc.map((v) => v ?? '—').join(' ')}` : '這次取不到價') }
   if (old) {
-    p(`\n[上週（${prev}）寫下的條件，用本週收市價核對]`)
+    p(`\n[上一份週報（${told}）寫下的條件，用 ${s.asof} 收市價核對]`)
     const sc = old.tradingPlan?.scenarios?.find((x) => x.active); if (sc) p(`當時最可能的情境：${sc.title}（${sc.prob}%）`)
     for (const h of old.portfolio?.[0]?.holdings ?? []) for (const [n, c] of [['失效', h.stop], ['加碼', h.add]]) { if (!c) continue; const j = judge(s, { m: h.ticker, ...c }); if (j) p(`${h.ticker} ${n}線 ${cond({ m: h.ticker, ...c })}：${j.met ? '收市時成立' : j.ever ? '週內成立過，收市時不成立' : '沒有觸發'}（現 ${j.now}）`) }
     for (const c of old.triggers ?? []) { const j = judge(s, c); p(`${c.side === 'bull' ? '偏多' : '偏空'}條件「${c.text}」：${j ? `${j.met ? '成立' : j.ever ? '週內成立過，收市時不成立' : '未成立'}（現 ${j.now}）` : '沒有數字可核對，要自己判斷'}`) }

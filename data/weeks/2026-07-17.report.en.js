@@ -1,4 +1,5 @@
 WEEKLY.english("2026-07-17", {
+ "changeNote": "Chips slide after TSMC's results, SOXX −10% on the week; CPI cools; bubble score up to 38",
  "bubble.conclusion": "The total rose from 35 to 38. The technology massacre set off by TSMC's results covered up perfect CPI data. The market is in negative gamma (SPY below $751), where dealers buy into rises and sell into falls, which magnifies volatility. AI capex expectations are high, but the market is starting to worry about the return. This is a typical reset of valuations.",
  "bubble.items.0.desc": "Technology pulled back a lot, but the market's forward P/E is still high",
  "bubble.items.1.desc": "Defensive sectors (XLU, XLP) held up, and breadth has not collapsed completely",

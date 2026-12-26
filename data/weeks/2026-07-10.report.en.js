@@ -1,4 +1,5 @@
 WEEKLY.english("2026-07-10", {
+ "changeNote": "SPY +1.4% on the week and VIX down to 15 ahead of CPI and TSMC, bubble score up to 35",
  "bubble.conclusion": "The total rose slightly from 33 to 35. With VIX at a six-month low, panic has vanished completely and institutions are adding leverage to go long again, so the hidden weakness in system leverage and the options market is up again. It is the calm before the storm, as the market waits for the final test of next week's CPI and TSMC's results.",
  "bubble.items.0.desc": "New highs took the S&P 500's forward P/E up again, and valuations as a whole are still at historically high levels",
  "bubble.items.1.desc": "Financials and health care took over the rise. Breadth stays healthy, and technology is no longer carrying the market alone.",

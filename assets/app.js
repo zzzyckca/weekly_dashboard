@@ -1,7 +1,7 @@
 // The shell: masthead with the 52-week ribbon, tabs, week switching, and every click and hover.
 (async () => {
   const { esc, num, pc, ymd, md, nil, $t, $n } = App, W = window.WEEKLY, $ = (s, r = document) => r.querySelector(s)
-  const TABS = () => [['overview', $t('總覽')], ['events', $t('事件')], ['market', $t('大市')], ['rotation', $t('輪動')], ['leaders', $t('領先股')], ['macro', $t('宏觀')], ['bubble', $t('泡沫評分')], ['holdings', $t('持倉')], ['plan', $t('下週計劃')], ['history', $t('歷史')]]
+  const TABS = () => [['overview', $t('總覽')], ['events', $t('事件')], ['market', $t('大市')], ['rotation', $t('輪動')], ['leaders', $t('領先股')], ['macro', $t('宏觀')], ['bubble', $t('泡沫評分')], ['holdings', $t('持倉')], ['plan', cur?.carry ? $t('本週計劃') : $t('下週計劃')], ['history', $t('歷史')]]
   let cur = null, want = '', turn = 0 // want and turn: only the last click counts when files arrive out of order
 
   // ---- files: plain script tags, because a page opened from disk may not fetch. V: the version index.html asks for, the same for all
@@ -11,6 +11,8 @@
   const week = (w) => { const e = W.toc.weeks.find((q) => q.w === w); return !e ? Promise.resolve({}) : Promise.all([e.scan && once(`data/weeks/${w}.scan.js`), e.report && once(`data/weeks/${w}.report.js`), App.lang === 'en' && e.en && once(`data/weeks/${w}.report.en.js`)]).then(() => W.weeks[w] ?? {}) }
   /** A week's report in the language on screen; Chinese when there is no English for it. */
   const report = (q) => (App.lang === 'en' && q.report && q.english ? App.inEnglish(q.report, q.english) : q.report)
+  /** What of the last report still holds in a week that has none yet: the plan, its levels and conditions, the holdings and the dates to come. What it says about its own week does not. */
+  const carried = (r, s) => ({ ...r, notes: {}, dataNote: '', calendar: r.calendar?.filter((c) => c.d > (s?.asof ?? '')), macro: { ...r.macro, whatHappened: [], events: [], plan: [] }, tradingPlan: r.tradingPlan && { ...r.tradingPlan, lastWeekOutcome: null } })
 
   // ---- language: labels and pages are built again, then the page on screen is drawn again where it was
   const speak = async (lang) => {
@@ -26,21 +28,22 @@
     const L = W.long; if (!L || !width) return ''
     const n = width < 640 ? 26 : 52, last = L.w.length, from = Math.max(0, last - n), ws = L.w.slice(from), p = L.v.p50.slice(from), c = L.v.spy.slice(from), H = 92, top = 20, base = 72, cw = width / ws.length, lo = Math.min(...c), hi = Math.max(...c), py = (v) => top + 7 + (1 - (v - lo) / (hi - lo)) * (base - top - 14), have = new Set(W.toc.weeks.map((q) => q.w)), sel = ws.indexOf(cur.w)
     const cells = ws.map((w, i) => `<rect class="${have.has(w) ? 'go' : 'gone'}" data-w="${w}" x="${(i * cw).toFixed(1)}" width="${(cw - 1.5).toFixed(1)}" y="${top}" height="${base - top}" style="--p:${p[i] ?? 0}"/>`).join('')
-    const months = ws.map((w, i) => [w, i]).filter(([w, i]) => i && w.slice(5, 7) !== ws[i - 1].slice(5, 7)).filter(([w], i) => width > 900 || i % 2 === 0).map(([w, i]) => `<text x="${(i * cw).toFixed(1)}" y="${H - 5}">${+w.slice(5, 7) === 1 ? w.slice(0, 4) : App.month(+w.slice(5, 7))}</text>`).join('')
+    const months = ws.map((w, i) => [w, i]).filter(([w, i]) => i && w.slice(5, 7) !== ws[i - 1].slice(5, 7)).filter(([w], i) => width > 900 || i % 2 === 0).map(([w, i]) => `<text x="${(i * cw > width - 34 ? width : i * cw).toFixed(1)}" y="${H - 5}"${i * cw > width - 34 ? ' text-anchor="end"' : ''}>${+w.slice(5, 7) === 1 ? w.slice(0, 4) : App.month(+w.slice(5, 7))}</text>`).join('')
     const x = sel * cw, mid = Math.max(16, Math.min(width - 16, x + cw / 2)); return `<svg width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="${$t('近 {0} 週：顏色是站上 50 日線的比例，線是 SPY', n)}">${cells}<path d="${c.map((v, i) => `${i ? 'L' : 'M'}${((i + 0.5) * cw - 0.75).toFixed(1)} ${py(v).toFixed(1)}`).join('')}" class="w0"/><path d="${c.map((v, i) => `${i ? 'L' : 'M'}${((i + 0.5) * cw - 0.75).toFixed(1)} ${py(v).toFixed(1)}`).join('')}" class="w1"/>${months}${sel >= 0 ? `<rect class="sel" x="${(x - 1.5).toFixed(1)}" width="${(cw + 1.5).toFixed(1)}" y="${top - 2.5}" height="${base - top + 5}"/><text x="${mid.toFixed(1)}" y="${top - 8}" text-anchor="middle" class="selt">${md(cur.w)}</text>` : ''}</svg>`
   }
   const shell = () => {
     const x = cur, i = W.toc.weeks.findIndex((q) => q.w === x.w), a = W.toc.weeks[i - 1]?.w, b = W.toc.weeks[i + 1]?.w, S = x.S
-    $('#when').innerHTML = `<button type="button" data-go="${a ?? ''}" ${a ? '' : 'disabled'} aria-label="${$t('上一週')}">‹</button><select id="pickw" aria-label="${$t('選擇哪一週')}">${[...W.toc.weeks].reverse().map((q) => `<option value="${q.w}"${q.w === x.w ? ' selected' : ''}>${ymd(q.w)}</option>`).join('')}</select><button type="button" data-go="${b ?? ''}" ${b ? '' : 'disabled'} aria-label="${$t('下一週')}">›</button>`
-    $('#asof').textContent = S ? $t('{0} 至 {1}，{2} 個交易日', ymd(S.days[0]), ymd(S.asof), S.days.length) : ''
+    $('#when').innerHTML = `<button type="button" data-go="${a ?? ''}" ${a ? '' : 'disabled'} aria-label="${$t('上一週')}">‹</button><select id="pickw" aria-label="${$t('選擇哪一週')}">${[...W.toc.weeks].reverse().map((q) => `<option value="${q.w}"${q.w === x.w ? ' selected' : ''}>${q.part ? $t('{0}（未完）', ymd(q.w)) : ymd(q.w)}</option>`).join('')}</select><button type="button" data-go="${b ?? ''}" ${b ? '' : 'disabled'} aria-label="${$t('下一週')}">›</button>`
+    $('#asof').textContent = !S ? '' : S.part ? $t('到 {0} 收市，本週第 {1} 天', ymd(S.asof), S.days.length) : $t('{0} 至 {1}，{2} 個交易日', ymd(S.days[0]), ymd(S.asof), S.days.length)
     $('#ribbon').innerHTML = ribbon($('#ribbon').clientWidth || wide)
     $('#tabs').innerHTML = TABS().map(([k, t]) => `<a href="#${x.w}/${k}"${k === x.tab ? ' aria-current="page"' : ''}>${t}</a>`).join(''); const on = $('#tabs [aria-current]'), bar = $('#tabs'); if (on) bar.scrollLeft = on.offsetLeft - bar.clientWidth / 2 + on.clientWidth / 2
   }
   const warn = (x) => {
     const m = []; if (App.lang === 'en' && x.R && x.R === x.now.report) m.push('The written commentary for this week is only available in Chinese. Numbers, tables and charts are in English.'); if (x.R?.dataNote) m.push(App.txt(x.R.dataNote)); if (x.S?.missing?.length) { const l = esc(x.S.missing.map(App.source).join($t('；'))); m.push(x.S.missing.every((q) => /沿用|改用/.test(q)) ? $t('這次掃描取不到：{0}。', l) : $t('這次掃描取不到：{0}。相關的圖會是空的。', l)) }
     if (x.e.report && !x.R) m.push($t('data/weeks/{0}.report.js 讀不到，多數是格式有錯。執行 node scripts/weekly.mjs check 會指出哪一行。', x.w))
-    const last = W.toc.weeks.at(-1); if (x.w === last.w && Date.now() - Date.parse(x.w + 'T21:00:00Z') > 9 * 864e5) m.push($t('最新一週是 {0}，已經超過一週沒有更新。在 Claude Code 執行 /weekly-update 就會更新。', ymd(x.w)))
-    return m.map((t) => `<p class="alert">${t}</p>`).join('')
+    const last = W.toc.weeks.at(-1), old = x.w === last.w && Date.now() - Date.parse((last.asof ?? x.w) + 'T21:00:00Z') > (last.part ? 4.5 : 9) * 864e5; if (old) m.push(last.part ? $t('數字停在 {0}，平日的自動更新可能停了。可以執行 node scripts/weekly.mjs scan，或到 GitHub 的 Actions 頁看看。', ymd(last.asof)) : $t('最新一週是 {0}，已經超過一週沒有更新。在 Claude Code 執行 /weekly-update 就會更新。', ymd(x.w)))
+    const from = x.carry && `<a href="#${x.carry}/${x.tab}">${ymd(x.carry)}</a>`
+    return (from ? `<p class="carry">${x.S?.part ? $t('數字到 {0} 收市。文字和計劃是 {1} 的週報寫的。', md(x.S.asof), from) : $t('這一週的分析還沒寫，文字和計劃是 {0} 的週報寫的。在 Claude Code 執行 /weekly-update 就會寫新的。', from)}</p>` : '') + m.map((t) => `<p class="alert">${t}</p>`).join('')
   }
   const draw = (keep) => {
     const y = scrollY, page = $('#page'); App.live = {}; App.inner = {}; hide()
@@ -49,11 +52,16 @@
   }
   const route = async () => {
     const mine = ++turn, ws = W.toc.weeks, [a, b] = location.hash.slice(1).split('/'), i = Math.max(0, ws.some((q) => q.w === a) ? ws.findIndex((q) => q.w === a) : ws.length - 1), e = ws[i], pe = ws[i - 1], tab = App.tabs[b] ? b : 'overview'
-    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, (tab === 'rotation' || tab === 'market') && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
-    if ((tab === 'leaders' || tab === 'holdings') && e.charts) once(charts(e.w)); if (tab === 'leaders' && e.stocks) stocks(e.w) // ready by the time one is clicked
-    card.close(); cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: report(now), PS: old.scan, PR: report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
+    const from = !e.report && i === ws.length - 1 ? ws.findLast((q) => q.report) : null // the newest week has nothing written before the weekend: until then the last report stands
+    const [now, old, was, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, from && week(from.w), (tab === 'rotation' || tab === 'market') && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
+    if (tab === 'leaders' && e.stocks) stocks(e.w) // ready by the time one is clicked
+    const last = from && report(was); card.close(); cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: last ? carried(last, now.scan) : report(now), carry: last ? from.w : null, PS: old.scan, PR: last ? undefined : report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
+    // the week's own charts: ready by the time one is clicked, and the buy points are worked out from them, those of the reader's own from the price files
+    if (/leaders|holdings|plan/.test(tab)) { const l = [e.charts && charts(e.w), ...(tab === 'plan' ? Object.keys(App.ui('plans', {})).filter((s) => !leads(s)).flatMap((s) => [prices(s), 'data/names.js']) : [])].filter((f) => f && !done.has(f)); if (l.length) { await Promise.all(l.map(once)); if (mine === turn) fresh() } }
   }
 
+  /** Draws again the parts that had to wait for a file. */
+  const fresh = () => { for (const id of Object.keys(App.live).filter((k) => k === 'buys' || k.startsWith('fo-'))) { const box = $(`[data-live="${id}"]`); if (box) box.innerHTML = App.live[id]() } }
   /** The daily chart over the whole window, and back. App.zoom is the height it gets, or 0. */
   let back = 0
   const zoom = (on) => { if (on) back = scrollY; App.zoom = on ? innerHeight : 0; document.documentElement.classList.toggle('zoom', on) }
@@ -77,7 +85,7 @@
   const grow = () => { const el = $('.chart', card), h = el && Math.round(innerHeight - el.getBoundingClientRect().top - 12); if (el && h !== App.tall) { App.tall = h; put() } }
   addEventListener('resize', () => { if (App.tall && card.open) grow() })
   const step = (n) => { const i = row.i + n; if (!n) return card.close(); if (i < 0 || i >= row.list.length) return; flip(i); (card.querySelector(`[data-step="${n}"]:enabled`) ?? card.querySelector('[data-step="0"]')).focus({ preventScroll: true }) }
-  card.addEventListener('close', () => { if (card.open) return; hide(); App.tall = 0; card.classList.remove('tall'); document.body.append(tip); card.innerHTML = ''; App.plan = null; Charts.sweep() })
+  card.addEventListener('close', () => { if (card.open) return; hide(); App.tall = 0; card.classList.remove('tall'); document.body.append(tip); card.innerHTML = ''; App.plan = null; Charts.sweep(); fresh() })
   card.addEventListener('scroll', () => hide()); card.addEventListener('click', (ev) => { if (ev.target === card) card.close() }) // beside it
 
   // ---- clicks

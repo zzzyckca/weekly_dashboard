@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import '../../assets/volume.js'
+import { addDays } from './calc.mjs'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const DATA = process.env.WEEKLY_DATA || path.join(ROOT, 'data')
@@ -78,12 +79,22 @@ export const loadIndex = () => tryLoad(path.join(DATA, 'index.js'))
 export const loadWatch = () => readJson(path.join(DATA, 'watchlist.json'))
 /** The stock list of the last run and the index members over time: {stocks: [{s, name, sector, industry, cap, stock}], members: [[symbol, index, from, to, sector]]} */
 export const loadLists = () => ({ stocks: readJson(path.join(DATA, 'universe.json')).rows.map(([s, name, sector, industry, m]) => ({ s, name, sector, industry, cap: m * 1e6, stock: true })), members: readJson(path.join(DATA, 'members.json')).rows })
-export const saveLists = ({ stocks, members }) => {
+/** The two lists keep these five columns: another program of the owner reads them from GitHub. Revenue growth has a file of its own, for the weekday runs, which do not ask the SEC. */
+export const saveLists = ({ stocks, members, revenue }) => {
   const by = (a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : 1) : a[0] < b[0] ? -1 : 1), file = (name, rows) => write(path.join(DATA, name), `{"rows":[\n${rows.sort(by).map((r) => JSON.stringify(r)).join(',\n')}\n]}\n`)
-  file('universe.json', stocks.map((r) => [r.s, r.name, r.sector, r.industry, Math.round(r.cap / 1e6)])); file('members.json', members)
+  file('universe.json', stocks.map((r) => [r.s, r.name, r.sector, r.industry, Math.round(r.cap / 1e6)])); file('members.json', members); if (revenue) file('revenue.json', revenue)
 }
+/** Symbol -> {yoy, q} for every company the SEC had on the last full run, or null. */
+export const loadRevenue = () => { const p = path.join(DATA, 'revenue.json'); return fs.existsSync(p) ? new Map(readJson(p).rows.map(([s, yoy, q]) => [s, { yoy, q }])) : null }
 /** Revenue growth as an earlier scan had it (this week's own if there is one), symbol -> {yoy, q}, for when the SEC cannot be asked. */
 export const revenueBefore = (week) => { const w = weekList().filter((x) => x <= week && fs.existsSync(scanPath(x))).at(-1), out = new Map(); for (const r of (w && tryLoad(scanPath(w))?.stocks) || []) if (r.rev !== null) out.set(r.s, { yoy: r.rev, q: r.q }); return out }
+/** The last reporting dates that were saved, when Nasdaq's calendar cannot be reached; null when they are over a month old. */
+export const earnBefore = (week) => { for (const w of weekList().filter((x) => x <= week && x > addDays(week, -35)).reverse()) { const e = tryLoad(scanPath(w))?.earn; if (e) return e } return null }
+/** What the sector ETFs held when that was last saved, {d: the day, w: {XLC: [[symbol, percent], ...]}}, for a day when State Street cannot be reached; null when that is over ten days ago. */
+export const holdBefore = (week, day) => {
+  for (const w of weekList().filter((x) => x <= week).slice(-3).reverse()) { const t = tryLoad(stocksPath(w)); if (t?.hold) return (Date.parse(day) - Date.parse(t.hold)) / 864e5 > 10 ? null : { d: t.hold, w: Object.fromEntries(t.sec.map((etf, i) => [etf, t.rows.filter((r) => r[2] === i && Number.isFinite(r[12])).map((r) => [r[0], r[12]])])) } }
+  return null
+}
 export const weekList = () => (fs.existsSync(WEEKS) ? [...new Set(fs.readdirSync(WEEKS).map((f) => /^(\d{4}-\d\d-\d\d)\.(scan|report)\.js$/.exec(f)?.[1]).filter(Boolean))].sort() : [])
 
 /** Chinese industry and theme names -> English, for the page to show side by side. Nasdaq's own wording, minus prefixes and asides. */
@@ -109,7 +120,7 @@ export const buildIndex = () => {
     }
     // the same lines in English, for the week's own page, the ribbon and the history
     const t = r && tryLoad(path.join(WEEKS, `${w}.report.en.js`)); if (t) o.en = { note: t.changeNote ?? '', head: t['verdict.headline'] ?? '', ...(t['tradingPlan.lastWeekOutcome.note'] ? { out: t['tradingPlan.lastWeekOutcome.note'] } : {}) }
-    if (s) Object.assign(o, { asof: s.asof, state: s.state, spy: s.tick?.SPY?.w ?? null, c: s.tick?.SPY?.c ?? null, ok: s.checks?.filter((x) => x.ok).length ?? null, of: s.checks?.filter((x) => x.ok !== null).length ?? null, chk: s.checks?.map((x) => x.ok ?? '-').join('') ?? '' })
+    if (s) Object.assign(o, { asof: s.asof, ...(s.part ? { part: 1 } : {}), state: s.state, spy: s.tick?.SPY?.w ?? null, c: s.tick?.SPY?.c ?? null, ok: s.checks?.filter((x) => x.ok).length ?? null, of: s.checks?.filter((x) => x.ok !== null).length ?? null, chk: s.checks?.map((x) => x.ok ?? '-').join('') ?? '' })
     weeks.push(o)
   }
   for (const o of weeks) if (o.items) while (o.items.length < names.length) o.items.push(null)
@@ -124,7 +135,7 @@ export const mergeWeekly = (old, fridays, v) => {
   for (const k of new Set([...Object.keys(old?.v ?? {}), ...Object.keys(v)])) out[k] = all.map((d) => { const a = at.has(d) ? v[k]?.[at.get(d)] ?? null : null; return a ?? (was.has(d) ? old.v[k]?.[was.get(d)] ?? null : null) })
   return { w: all, v: out }
 }
-/** The last days over the stored daily values, three years in all. */
+/** The last days over the stored daily values, three years in all. A value that was not kept before is null until then. */
 export const mergeDaily = (old, v) => {
-  const n = old ? old.d.filter((d) => d < v.d[0]).length : 0, out = {}; for (const k of Object.keys(v)) out[k] = [...(old?.[k] ?? []).slice(0, n), ...v[k]].slice(-756); return out
+  const n = old ? old.d.filter((d) => d < v.d[0]).length : 0, out = {}; for (const k of Object.keys(v)) out[k] = [...(old?.[k] ?? Array(n).fill(null)).slice(0, n), ...v[k]].slice(-756); return out
 }

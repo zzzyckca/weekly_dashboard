@@ -4,15 +4,15 @@
 
 ## English
 
-A weekly look at the US stock market: the index, sector rotation, leading stocks, rates and credit, an AI bubble score, holdings, and a plan for next week.
+A look at the US stock market: the index, sector rotation, leading stocks, rates and credit, an AI bubble score, holdings, and a plan for next week. The numbers are updated after every trading day, the written analysis once a week.
 
 ### View it
 
-Online: <https://zzzyckca.github.io/weekly_dashboard/>. It updates a minute or two after each push.
+Online: <https://zzzyckca.github.io/weekly_dashboard/>. It follows a minute or two after each update.
 
 Or download this repo and double-click `index.html`. Nothing to install, no server, and it works offline. Windows and Mac are the same.
 
-If another computer made the update, run `git pull` first, then refresh the page.
+If GitHub or another computer made the update, run `git pull` first, then refresh the page.
 
 The menu at the top right switches between Chinese and English, and the browser remembers your choice.
 
@@ -24,21 +24,25 @@ The enlarged chart has a trade plan: an entry, a stop (SL) and two targets (TP1,
 
 Type in another price, or drag its tag on the chart. Fill in the most you want to lose to get the number of shares. Your changes stay in that browser, and **Reset** brings the rules back. Followed blindly over eleven years the rules came out about even, so a plan only settles what a mistake costs. It is not investment advice.
 
-On the leaders page, **Averages tight** and **Back at an average** list the stocks that are closest to such an entry.
+The next-week page starts with **Buy points to wait for**: every leader that is close to such an entry, with its entry, SL, TP1, TP2 and next earnings date in one table. **Buy point** marks the ones that got there on the last day: they dipped to the entry and closed back above it. Stocks whose prices you changed are listed too, and one button copies the symbols, for example for a TradingView list.
 
-The charts on the market page and the rotation map can be dragged and zoomed too.
+Earnings dates are also on the enlarged charts and on the leaders and holdings pages, with a warning in the last week before the report. They are the expected dates of Nasdaq's calendar.
+
+The charts on the market page and the rotation map can be dragged and zoomed too. The rotation map and the table of sectors above their 20-day average can be shown by week or by day.
 
 The button at the top right switches between light and dark.
 
 ### Update it
 
-Every Saturday or Sunday, open Claude Code in this folder and run:
+**Weekdays: nothing to do.** At about 7 p.m. New York time GitHub downloads the new prices, works everything out again and updates the online page. During the week the page opens with what the day did: which leaders came to a buy point, which stops, add lines and conditions of the last report were reached. The text and the plan stay the last report's until you write a new one.
+
+**Weekends:** every Saturday or Sunday, open Claude Code in this folder and run:
 
 ```
 /weekly-update
 ```
 
-It calculates the numbers, writes the week's analysis in Chinese and English, checks it, and pushes to GitHub.
+It fetches what GitHub did during the week, downloads everything once more, writes the week's analysis in Chinese and English, checks it, and pushes to GitHub.
 
 Without Claude you can still update the numbers:
 
@@ -46,7 +50,17 @@ Without Claude you can still update the numbers:
 node scripts/weekly.mjs scan
 ```
 
-This only needs Node 18 or later, with no `npm install`. Charts and tables are updated; only the written analysis stays empty.
+This only needs Node 18 or later, with no `npm install`. Charts and tables are updated; the written analysis stays the last one.
+
+### The weekday job on GitHub
+
+It is `.github/workflows/daily.yml`. It needs no key and no password, and costs nothing for a public repo.
+
+- **Try it**: on GitHub, open **Actions**, choose **每日更新數字** on the left, then **Run workflow**. With the box ticked it only downloads and calculates, and changes nothing. After a few minutes the run's page says which sources answered.
+- **It runs twice**, at 18:47 and 21:17 New York time. The second one is a spare and stops at once when the first has done the work.
+- **It leaves out Nasdaq and the SEC**, which are for the weekend: Nasdaq does not answer GitHub's machines. The stock list, earnings dates and revenue are the last full scan's.
+- **When it fails**, GitHub sends you an email. The page keeps the last numbers and says so after a few days.
+- **To stop it**: on the same page, **⋯**, then **Disable workflow**.
 
 ### Revenue needs a contact address
 
@@ -86,9 +100,12 @@ Edit `data/watchlist.json`. Names with `holding: true` get advice in the report;
 | `data/prices/` | Two years of daily prices of every stock and ETF on the pages, about 1,900, in 48 files. The page loads only the file it needs. Written anew by every scan | `scan` |
 | `data/index.js` | One line per week | `scan` and `check` |
 | `data/names.js` | Company names by symbol | `scan` |
-| `data/universe.json` | The stock list of the last scan, used when Nasdaq cannot be reached | `scan` |
+| `data/universe.json` | The stock list of the last full scan, used on weekdays and when Nasdaq cannot be reached | `scan` |
+| `data/revenue.json` | Revenue growth from the last full scan, used on weekdays | `scan` |
 | `data/members.json` | Who joined and left the S&P 500 and the Nasdaq 100, and when. Keep it: the sources only publish today's list | `scan` |
 | `data/watchlist.json` | Holdings and watch list | You |
+| `.github/workflows/daily.yml` | The weekday job on GitHub | Only when its time or steps change |
+| `scripts/payouts.json` | ETF payouts that Yahoo has missed. One that Yahoo adds later is no longer used | `/weekly-update`, when one turns up |
 | `scripts/config.json` | Theme lists, Fed meeting dates, unscheduled market closures | You; add the new meeting dates once a year |
 | `.agents/skills/weekly-update/skill.md` | The steps and writing style of `/weekly-update` | Edit it to change how reports are written |
 
@@ -96,7 +113,8 @@ Edit `data/watchlist.json`. Names with `holding: true` get advice in the report;
 
 | Command | What it does |
 | --- | --- |
-| `node scripts/weekly.mjs scan` | Downloads the data and calculates the week that just closed |
+| `node scripts/weekly.mjs scan` | Downloads the data and calculates up to the last trading day that has closed |
+| `node scripts/weekly.mjs scan --daily` | What GitHub runs on weekdays: without Nasdaq and the SEC, and nothing at all when the day is done already |
 | `node scripts/weekly.mjs scan --week=2026-12-25` | Calculates one week again |
 | `node scripts/weekly.mjs scan --dry` | A trial run: downloads and calculates, writes nothing, and says which sources answered |
 | `node scripts/weekly.mjs brief` | Prints the key numbers again |
@@ -113,7 +131,7 @@ The program's messages are in Chinese.
 - **"這次取不到…" (could not get… this time)**: a source is down. The other numbers are updated as usual, and running `scan` again later fills the gap.
 - **The page says it cannot read the analysis file**: usually a missing comma or quote. `check` shows the line.
 - **"Yahoo 有 N 檔股票沒有回應" (Yahoo did not answer for N stocks)**: Yahoo is down or busy. Nothing was written; run it again later. If Yahoo only asks to slow down, the program waits and goes on by itself.
-- **"沿用上次" (the last one is used)**: Nasdaq or the SEC did not answer, so the stock list or the revenue growth is last week's. Everything else is new.
+- **"沿用上次" (the last one is used)**: Nasdaq, State Street or the SEC did not answer, so the stock list, the earnings dates, the ETF weights or the revenue growth are the last ones. Everything else is new.
 
 ### Data sources
 
@@ -122,7 +140,7 @@ Every number is downloaded straight from the source. All free, with no account o
 | Source | What |
 | --- | --- |
 | Yahoo Finance | Daily prices of about 1,800 stocks, the ETFs and futures; five years of SPY and QQQ, with hourly and five-minute bars for the volume profile; hourly bars of the holdings and leaders |
-| Nasdaq | Stock list, market values, industries, Nasdaq 100 members |
+| Nasdaq | Stock list, market values, industries, Nasdaq 100 members, expected earnings dates |
 | State Street | S&P 500 members, sector ETF holdings and weights |
 | SEC | Revenue as the companies filed it |
 | US Treasury, FRED | Yields, credit spreads, Fed balance sheet |
@@ -134,15 +152,15 @@ Historical statistics and personal research notes, not investment advice.
 
 ## 中文
 
-每週一次的美股分析：大盤、板塊輪動、領先股、利率與信用、AI 泡沫評分、持倉和下週計劃。
+美股分析：大盤、板塊輪動、領先股、利率與信用、AI 泡沫評分、持倉和下週計劃。數字每個交易日更新，文字分析每週寫一次。
 
 ### 看
 
-線上版：<https://zzzyckca.github.io/weekly_dashboard/>，每次推上 GitHub 之後一兩分鐘更新。
+線上版：<https://zzzyckca.github.io/weekly_dashboard/>，每次更新之後一兩分鐘就看得到。
 
 下載這個 repo，雙擊 `index.html` 也可以。不用安裝，不用伺服器，沒有網路也看得到。Windows 和 Mac 都一樣。
 
-其他電腦更新了，就先 `git pull`，再重新整理頁面。
+GitHub 或其他電腦更新了，就先 `git pull`，再重新整理頁面。
 
 右上角的選單可以切換中文和英文，瀏覽器會記住你的選擇。
 
@@ -154,21 +172,25 @@ Historical statistics and personal research notes, not investment advice.
 
 可以直接改數字，也可以拖動圖上的標籤。填「最多虧」會算出股數。改過的數字只留在那個瀏覽器，按「還原」就回到規則。這套規則用十一年日線機械照做，大致不賺不賠，所以計劃只是先定好虧多少，不是投資建議。
 
-領先股頁的「均線密集」和「回到均線」兩個按鈕，列出最接近這種買點的股票。
+下週計劃頁最上面是「可以等的買點」：接近這種買點的領先股全部在一張表，寫明買入、SL、TP1、TP2 和下次財報日。「出現買點」是最後一天已經走到的：盤中跌到買入價，收市又站回上面。改過價的股票也會列出來。按一下可以複製全部代號，例如貼到 TradingView 的清單。
 
-大市頁的圖和輪動圖也可以拖動和縮放。
+放大的圖、領先股頁和持倉頁都有財報日，公布前一週會提醒。日期是 Nasdaq 日曆的預計。
+
+大市頁的圖和輪動圖也可以拖動和縮放。輪動圖和「板塊內站上 20 日線的比例」可以選每週或每日。
 
 右上角的按鈕切換淺色和深色。
 
 ### 更新
 
-每週六或週日，在這個資料夾開 Claude Code，執行：
+**平日不用做任何事。**紐約時間晚上七點左右，GitHub 會自己下載新的股價，全部重算一次，再更新線上版。平日打開頁面，先看到當天的情況：哪幾檔領先股出現買點，上一份週報的失效線、加碼線和條件有沒有到。文字和計劃照用上一份週報的，直到寫了新的為止。
+
+**週末：**每週六或週日，在這個資料夾開 Claude Code，執行：
 
 ```
 /weekly-update
 ```
 
-它會先算數字，再寫這一週的分析（中文和英文），檢查後推上 GitHub。
+它會先拉回 GitHub 平日更新的部分，完整下載一次，再寫這一週的分析（中文和英文），檢查後推上 GitHub。
 
 不用 Claude，也可以只更新數字：
 
@@ -176,7 +198,17 @@ Historical statistics and personal research notes, not investment advice.
 node scripts/weekly.mjs scan
 ```
 
-只需要 Node 18 或以上，不用 `npm install`。圖表和表格都會更新，只有文字分析的部分會是空的。
+只需要 Node 18 或以上，不用 `npm install`。圖表和表格都會更新，文字分析沿用上一份。
+
+### GitHub 上的平日更新
+
+設定在 `.github/workflows/daily.yml`，不用任何金鑰或密碼，公開的 repo 不收費。
+
+- **試一次**：到 GitHub 的 **Actions** 頁，左邊選**每日更新數字**，按 **Run workflow**。勾著「只試跑」就只下載和計算，不改任何檔案。幾分鐘後，那一次的頁面會寫明哪些來源取得到。
+- **每晚跑兩次**，紐約時間 18:47 和 21:17。第二次是備用，第一次做好了就會馬上結束。
+- **平日不問 Nasdaq 和 SEC**，留到週末才問：Nasdaq 不回應 GitHub 的機器。股票名單、財報日和營收沿用上一次完整掃描的。
+- **失敗的時候**，GitHub 會寄電郵給你。頁面會停在上一次的數字，過幾天會寫明。
+- **想停掉**：同一頁按 **⋯**，再按 **Disable workflow**。
 
 ### 營收要設定一個電郵
 
@@ -216,9 +248,12 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 | `data/prices/` | 頁面上每一檔股票和 ETF 兩年的日線，約 1,900 檔，分成 48 個檔案，頁面只載入用到的那一個。每次掃描整批重寫 | `scan` |
 | `data/index.js` | 每週一行的目錄 | `scan` 和 `check` |
 | `data/names.js` | 股票代號對公司名 | `scan` |
-| `data/universe.json` | 上次掃描的股票名單，Nasdaq 連不上時沿用 | `scan` |
+| `data/universe.json` | 上次完整掃描的股票名單，平日和 Nasdaq 連不上時沿用 | `scan` |
+| `data/revenue.json` | 上次完整掃描的營收增長，平日沿用 | `scan` |
 | `data/members.json` | 標普 500 和那斯達克 100 成分股的加入和移出日期。不要刪：來源只公布今天的名單 | `scan` |
 | `data/watchlist.json` | 持倉和觀察名單 | 你 |
+| `.github/workflows/daily.yml` | GitHub 上的平日更新 | 改時間或步驟才動 |
+| `scripts/payouts.json` | Yahoo 漏記的 ETF 派息。Yahoo 之後補上，就自動不用這裡的 | `/weekly-update` 發現時補上 |
 | `scripts/config.json` | 主題股名單、Fed 會議日期、臨時休市 | 你，每年年底補一次會議日期 |
 | `.agents/skills/weekly-update/skill.md` | `/weekly-update` 的步驟和寫法 | 想改週報風格就改這裡 |
 
@@ -226,7 +261,8 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 
 | 指令 | 做什麼 |
 | --- | --- |
-| `node scripts/weekly.mjs scan` | 下載數據，算出剛收市的一週 |
+| `node scripts/weekly.mjs scan` | 下載數據，算到最近一個收市的交易日 |
+| `node scripts/weekly.mjs scan --daily` | GitHub 平日跑的那一種：不問 Nasdaq 和 SEC，當天做過了就不再做 |
 | `node scripts/weekly.mjs scan --week=2026-12-25` | 重算某一週 |
 | `node scripts/weekly.mjs scan --dry` | 試跑：下載和計算，不寫入檔案，並說明哪些來源取得到 |
 | `node scripts/weekly.mjs brief` | 再印一次重點 |
@@ -241,7 +277,7 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 - **「這次取不到…」**：某個來源暫時連不上。其他數字照常更新，之後重跑 `scan` 會補回。
 - **頁面說讀不到文字檔**：多數是 JSON 少了逗號或引號。執行 `check` 會指出哪一行。
 - **「Yahoo 有 N 檔股票沒有回應」**：Yahoo 停了或太忙。沒有寫入任何檔案，晚一點再跑。如果 Yahoo 只是要求慢一點，程式會自己等，再繼續。
-- **「沿用上次」**：Nasdaq 或 SEC 沒有回應，股票名單或營收增長用上一次的。其他數字都是新的。
+- **「沿用上次」**：Nasdaq、State Street 或 SEC 沒有回應，股票名單、財報日、ETF 比重或營收增長用上一次的。其他數字都是新的。
 
 ### 數據來源
 
@@ -250,7 +286,7 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 | 來源 | 內容 |
 | --- | --- |
 | Yahoo Finance | 約 1,800 檔美股、ETF 和期貨的日線；SPY 和 QQQ 五年的日線，連同小時線和五分鐘線，用來算成交量分布；持倉和領先股的小時線 |
-| Nasdaq | 股票名單、市值、行業、那斯達克 100 成分股 |
+| Nasdaq | 股票名單、市值、行業、那斯達克 100 成分股、預計財報日 |
 | State Street | 標普 500 成分股、板塊 ETF 的持股和比重 |
 | 美國證監會（SEC） | 公司申報的營收 |
 | 美國財政部、FRED | 殖利率、信用利差、Fed 資產負債表 |

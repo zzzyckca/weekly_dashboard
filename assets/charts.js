@@ -121,9 +121,10 @@ window.Charts = (() => {
    * rows: every day there is (the layout is in volume.js). view: the stretch on screen, see C.put.
    * lines: [{n, v: a value per day, c, week: what the tooltip says instead, for an average of weeks}]. levels: [{p, t, k}]. profile(): what Volume.at gives for the days that count, plus n, their name.
    * The profile stands beside the candles, or behind them where there is no room. side: room for the labels on the right. tags: whether the names of the levels are short enough for a phone.
+   * event: something on a day to come, {n: how many sessions after the last one, t: its name}. It is marked in the free room, or named at its edge when it lies further ahead.
    * plan(): a trade plan, {buy, sl, t1, t2, tip}, or null. It stands to the right of the last day, in the share of the plot that view.room keeps free, and its prices can be dragged. view.hold: a scale that must not change meanwhile.
    */
-  C.days = ({ rows, view, lines, levels, profile, H, label, side = 212, tags, plan }) => C.put(H, (W, H) => {
+  C.days = ({ rows, view, lines, levels, profile, H, label, side = 212, tags, plan, event }) => C.put(H, (W, H) => {
     const pl = plan?.(), { a, b, room = 0 } = view, upto = b + ((b - a) * room) / (1 - room), vp = profile(), slim = W < 620, top = Math.max(pl?.t2 ?? 0, ...rows.slice(Math.floor(a), Math.ceil(upto)).map((r) => r[2])), L = top < 1e3 ? 44 : top < 1e4 ? 50 : 68, T = 10, B = 20, end = W - (slim ? 82 : side), own = vp && !slim ? Math.round(Math.min(280, (end - L) * 0.18)) : 0, x1 = own ? end - own - 14 : end
     const x2 = x1 - (x1 - L) * room, each = (x2 - L) / (b - a), px = (i) => L + (i + 0.5 - a) * each, i0 = Math.max(0, Math.floor(a)), i1 = Math.min(rows.length, Math.ceil(upto)), weekly = each < 1.7, list = candles(rows, i0, i1, weekly), seen = rows.slice(Math.round(a), Math.max(Math.round(a) + 1, Math.round(upto))); view.left = L; view.right = x2
     const from = L + (rows.length - a) * each, live = pl && from < x1 - 4 // the plan starts after the last day; moved back in time, only its lines are left
@@ -144,6 +145,7 @@ window.Charts = (() => {
     if (live) { const X = f1(from + 2), w = f1(x1 - from - 2), box = (p, q, k) => `<rect x="${X}" y="${f1(py(p))}" width="${w}" height="${f1(Math.max(0, py(q) - py(p)))}" class="${k}"/>`; svg += `<g class="pl" clip-path="url(#${clip})">${box(pl.t2, pl.buy, 'win')}${box(pl.t1, pl.buy, 'win')}${box(pl.buy, pl.sl, 'lose')}</g>` }
     svg += `<g clip-path="url(#${clip})">${list.map(([p, q, o, h, l, c]) => { const up = c >= o, y = py(Math.max(o, c)), z = py(Math.min(o, c)), m = px((p + q) / 2), X = f1(m), w = Math.max(1.5, Math.min(14, (q - p + 1) * each * 0.62)); return `<g class="${up ? 'cu' : 'cd'}"><line x1="${X}" x2="${X}" y1="${f1(py(h))}" y2="${f1(py(l))}"/><rect x="${f1(m - w / 2)}" width="${f1(w)}" y="${f1(y)}" height="${f1(Math.max(1, z - y))}"/></g>` }).join('')}
       ${lines.map((s) => { let q = '', on = false; for (let i = Math.max(0, i0 - 1); i < Math.min(rows.length, i1 + 1); i++) { if (nil(s.v[i])) { on = false; continue } q += `${on ? 'L' : 'M'}${f1(px(i))} ${f1(py(s.v[i]))}`; on = true } return `<path d="${q}" class="ln" style="stroke:${s.c};stroke-width:${slim ? 2 : 2.5}"/>` }).join('')}</g>`
+    if (event && room && from < x1 - 4) { const X = px(rows.length - 1 + event.n), far = X > x1 - 6; svg += far ? `<text x="${f1(x1)}" y="${H - 5}" class="ax ev" text-anchor="end">${event.t} ›</text>` : `<line x1="${f1(X)}" x2="${f1(X)}" y1="${T}" y2="${H - B}" class="ev"/><text x="${f1(Math.max(from + 26, Math.min(x1 - 26, X)))}" y="${H - 5}" class="ax ev" text-anchor="middle">${event.t}</text>` }
     const inside = (x) => x.p >= lo && x.p <= hi, marks = vp ? [{ p: vah, t: 'VAH', k: 'va' }, { p: poc, t: 'POC', k: 'va' }, { p: val, t: 'VAL', k: 'va' }].filter(inside) : [], mine = pl ? [['t2', 'TP2'], ['t1', 'TP1'], ['buy', $t('買入')], ['sl', 'SL']].map(([k, t]) => ({ p: pl[k], t, k, own: true, off: pl[k] > hi ? '↑ ' : pl[k] < lo ? '↓ ' : '' })).filter((x) => live || !x.off) : [], grips = []
     for (const e of spread([...near, ...marks, ...mine].map((x) => ({ y: Math.max(T, Math.min(H - B, py(x.p))), x })), pl ? 20 : 17, T + 4, H - B)) {
       const { p, t, k } = e.x, va = k === 'va', tone = va ? 'var(--accent)' : k === 'stop' ? 'var(--down)' : k === 'add' ? 'var(--up)' : 'var(--ink3)'
@@ -180,8 +182,8 @@ window.Charts = (() => {
       Object.assign(v, { k, u, w, free: true }); return true
     } }; return v.home()
   }
-  /** Rotation map. pts: [{s, n, p: [[ratio, momentum], ...]}], oldest first. Picked ones show their whole trail, the others the last `tail` points. view: see C.window. */
-  C.rrg = ({ pts: given, dates, h = 460, label, pick, tail = 5, view }) => C.put(h, (W, H) => {
+  /** Rotation map. pts: [{s, n, p: [[ratio, momentum], ...]}], oldest first, a point for each week, or for each day when `daily`. Picked ones show their whole trail, the others the last `tail` points. view: see C.window. */
+  C.rrg = ({ pts: given, dates, h = 460, label, pick, tail = 5, view, daily }) => C.put(h, (W, H) => {
     const L = 40, R = 14, T = 12, B = 30, on = pick?.length ? new Set(pick) : null, pts = given.map((p) => (on?.has(p.s) ? p : { ...p, p: p.p.slice(-tail) })), few = pts.length <= 14, all = pts.flatMap((p) => (few || on?.has(p.s) ? p.p : [p.p.at(-1)])), ex = Math.max(1, ...all.map((v) => Math.abs(v[0] - 100))) * 1.12, ey = Math.max(0.6, ...all.map((v) => Math.abs(v[1] - 100))) * 1.16
     Object.assign(view, { left: L, right: W - R, top: T, bottom: H - B }); const { k: big, u, w: base } = view, x0 = 100 - ex + 2 * ex * u, y0 = 100 - ey + 2 * ey * base, clip = `cp${++seq}`, inside = (x, y) => x >= L && x <= W - R && y >= T && y <= H - B
     const px = (v) => L + ((v - x0) / (2 * ex)) * big * (W - L - R), py = (v) => H - B - ((v - y0) / (2 * ey)) * big * (H - T - B), cx = Math.max(L, Math.min(W - R, px(100))), cy = Math.max(T, Math.min(H - B, py(100))), Q = [['lead', cx, T, W - R - cx, cy - T, W - R - 8, T + 18, 'end'], ['imp', L, T, cx - L, cy - T, L + 8, T + 18, 'start'], ['lag', L, cy, cx - L, H - B - cy, L + 8, H - B - 9, 'start'], ['weak', cx, cy, W - R - cx, H - B - cy, W - R - 8, H - B - 9, 'end']]
@@ -202,7 +204,7 @@ window.Charts = (() => {
     }
     return { svg, hover: (mx, my) => {
       let b = null, bd = 22 ** 2; for (const e of ends) { if (!inside(e.x, e.y)) continue; const q = (e.x - mx) ** 2 + (e.y - my) ** 2; if (q < bd) { bd = q; b = e } } if (!b) return null
-      const v = b.p.p.at(-1), u = b.p.p.at(-2); return { mark: `<svg x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" viewBox="${L} ${T} ${W - L - R} ${H - T - B}">${trail(b, 'on')}</svg><circle cx="${f1(b.x)}" cy="${f1(b.y)}" r="6.5" class="ed ${b.k} on"/>`, tip: `<h6>${$t('{0}（{1}）', esc(b.p.n), esc(b.p.s))}</h6>${C.row('', $t('目前'), App.zh.quad[b.k])}${u ? C.row('', $t('上週'), App.zh.quad[quad(u)]) : ''}${C.row('', $t('相對強度'), App.num(v[0], 1))}${C.row('', $t('變化速度'), App.num(v[1], 1))}<p>${$t('尾巴由 {0} 開始，共 {1} 週', App.md(dates[dates.length - b.p.p.length]), b.p.p.length)}</p>` }
+      const v = b.p.p.at(-1), u = b.p.p.at(-2); return { mark: `<svg x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" viewBox="${L} ${T} ${W - L - R} ${H - T - B}">${trail(b, 'on')}</svg><circle cx="${f1(b.x)}" cy="${f1(b.y)}" r="6.5" class="ed ${b.k} on"/>`, tip: `<h6>${$t('{0}（{1}）', esc(b.p.n), esc(b.p.s))}</h6>${C.row('', $t('目前'), App.zh.quad[b.k])}${u ? C.row('', daily ? $t('前一天') : $t('上週'), App.zh.quad[quad(u)]) : ''}${C.row('', $t('相對強度'), App.num(v[0], 1))}${C.row('', $t('變化速度'), App.num(v[1], 1))}<p>${daily ? $t('尾巴由 {0} 開始，共 {1} 天', App.md(dates[dates.length - b.p.p.length]), b.p.p.length) : $t('尾巴由 {0} 開始，共 {1} 週', App.md(dates[dates.length - b.p.p.length]), b.p.p.length)}</p>` }
     } }
   }, label, view)
 

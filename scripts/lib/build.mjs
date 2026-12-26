@@ -33,6 +33,20 @@ export const prepare = ({ bars, list, members, revenue, etf, long, config, names
   const all = new Map([...etf, ...long, ...bars]); for (const e of etfList) if (e.y && all.has(e.y)) all.set(e.s, all.get(e.y))
   return { ix, ends: weekEnds(ix), decade: weekEnds(long.get('^GSPC')?.d ?? ix).map((e) => e[0]), mk, all, etfList, watch, info, cache: new Map() }
 }
+/** Payouts that Yahoo has not recorded yet, from scripts/payouts.json, taken off the adjusted closes before them. One that Yahoo knows by now is left alone. */
+export const addPayouts = (bars, list) => {
+  for (const [s, days] of Object.entries(list)) for (const [d, sum] of Object.entries(days)) {
+    const b = bars.get(s), i = b ? b.d.indexOf(d) : -1; if (i < 1) continue
+    const cut = sum / b.c[i - 1]; if (paid(b, i) < cut / 2) for (let k = 0; k < i; k++) b.a[k] *= 1 - cut
+  }
+}
+/** What a fund paid out on day i of its bars, as a share of its price. */
+const paid = (b, i) => 1 - (b.a[i - 1] * b.c[i]) / (b.c[i - 1] * b.a[i])
+/** Whether a fund paid out around this time last year and has not yet this year, as far as is known. Yahoo is often late with the payouts of December, and until then the fund's scores are too low. */
+export const unpaid = (b, day) => {
+  const shift = (d, n) => C.addDays(d, n), had = []; for (let i = 1; i < b.d.length && b.d[i] <= day; i++) if (paid(b, i) > 0.004) had.push(b.d[i])
+  return had.some((d) => { const due = shift(d, 365); return shift(due, 5) < day && shift(due, 40) > day && !had.some((q) => q > shift(due, -25)) })
+}
 const aligned = (ctx, s) => { if (!ctx.cache.has(s)) ctx.cache.set(s, ctx.all.has(s) ? C.align(ctx.all.get(s), ctx.ix) : null); return ctx.cache.get(s) }
 /** Last value on or before a day in [[day, value], ...] (sorted). */
 export const asOf = (list, day) => { let a = 0, b = (list?.length ?? 0) - 1, k = -1; while (a <= b) { const m = (a + b) >> 1; if (list[m][0] <= day) { k = m; a = m + 1 } else b = m - 1 } return k < 0 ? null : list[k] }
@@ -65,7 +79,7 @@ export const checks = (ctx, i, hy) => {
 /** One symbol's days up to `last`, as data/days.js keeps them (the layout is in assets/volume.js). px: daily bars; hours, fives: Map day -> [[high, low, volume], ...] or null. */
 export const dayRows = (px, { hours, fives } = {}, last) => {
   // Yahoo sometimes has only a part of a day, and now and then a price that was never traded, outside the day's own range
-  const whole = (i, set) => { const l = set?.get(px.d[i]); return l && !(l.reduce((s, b) => s + b[2], 0) < 0.4 * px.v[i]) ? l.map(([h, lo, v]) => [Math.min(h, px.h[i]), Math.max(lo, px.l[i]), v]).filter(([h, lo]) => h >= lo) : null }
+  const whole = (i, set) => { const l = set?.get(px.d[i]); if (!l || l.reduce((s, b) => s + b[2], 0) < 0.4 * px.v[i]) return null; const q = l.map(([h, lo, v]) => [Math.min(h, px.h[i]), Math.max(lo, px.l[i]), v]).filter(([h, lo]) => h >= lo); return q.length ? q : null }
   return px.d.map((d, i) => { const f = whole(i, fives), h = f ? null : whole(i, hours); return [d, r2(px.o[i]), r2(px.h[i]), r2(px.l[i]), r2(px.c[i]), ...(f ? ['f', ...C.dayVolume(f)] : h ? ['h', ...C.dayVolume(h)] : ['d', Math.round((px.v[i] || 0) / 1e4)])] }).filter((r) => r[0] <= last)
 }
 
@@ -112,8 +126,8 @@ export const scanWeek = (ctx, friday, { hy, ig, yields, late = [] } = {}) => {
   const own = (k) => [M.now[k], M.w1[k], M.w4[k], ix[t]], read = { VIX: px('^VIX'), VIX3M: px('^VIX3M'), DXY: px('DX-Y.NYB'), BTC: px('BTC-USD').map((x) => (typeof x === 'number' ? Math.round(x) : x)), BRENT: px('BZ=F'), WTI: px('CL=F'), HY: obs(hy), IG: obs(ig), '2Y': obs(yields?.y2), '10Y': obs(yields?.y10), '30Y': obs(yields?.y30), REAL10: obs(yields?.real10), P20: own('p20'), P50: own('p50'), P200: own('p200'), LEAD: own('lead'), SCORE: own('score') }
   for (const k of Object.keys(read)) if (!read[k] || read[k][0] === null || Number.isNaN(read[k][0])) delete read[k]
   return {
-    asof: ix[t], days, prev: ix[w1], ...M, late: [...new Set([...late, ...etfs.late])],
-    checks: checks(ctx, i, hy), etfs: etfs.rows, rrg: { d: we.slice(-8).map((q) => ix[q]), s: etfs.rrg }, tick,
+    asof: ix[t], days, prev: ix[w1], ...M, late: [...new Set([...late, ...etfs.late])], unpaid: etfList.filter((e) => all.has(e.y ?? e.s) && unpaid(all.get(e.y ?? e.s), ix[t])).map((e) => e.s),
+    checks: checks(ctx, i, hy), etfs: etfs.rows, rrg: { d: we.slice(-8).map((q) => ix[q]), s: etfs.rrg }, rrgd: { d: ix.slice(t - 9, t + 1), s: etfs.rrgd }, tick,
     vol: r2(vol / days.length / (base / 50)), read, wk: { vix: line('^VIX'), y10: list(yields?.y10), y2: list(yields?.y2), hy: list(hy) },
   }
 }
@@ -126,6 +140,12 @@ export const stockWeek = (ctx, friday, scan, hold) => {
     r[2] = n; r[12] = w
   }
   return { asof: ix[ends[i][1]], hold: hold?.d ?? null, ...d }
+}
+
+/** The reporting dates of the stocks a page can show, out of the whole calendar (see earnings in sources.mjs). */
+export const reports = (earn, symbols) => {
+  if (!earn) return null; const own = new Set(symbols), d = {}; for (const [day, l] of Object.entries(earn.d)) { const q = l.split(' ').filter((s) => own.has(s.replace(/[<>]$/, ''))); if (q.length) d[day] = q.join(' ') }
+  return { to: earn.to, d }
 }
 
 // ---- long-run series ---------------------------------------------------------------------------------------------
@@ -146,10 +166,10 @@ export const weeklySeries = (ctx, fridays, src, inner) => {
   return v
 }
 
-/** Daily market internals from day index a to b. */
+/** Daily market internals from day index a to b; and by sector, under the name of its ETF, the share of its members above their 20-day average. */
 export const dailySeries = (ctx, a, b) => {
   const { ix, mk } = ctx, w = mk.wideDaily(a, b), cut = (x) => Array.from(x.slice(a, b + 1), r1), spx = mk.D.count.slice(a, b + 1)
-  return { d: ix.slice(a, b + 1), spy: Array.from(aligned(ctx, 'SPY').c.slice(a, b + 1), r2), p20: cut(mk.D.p20), p50: cut(mk.D.p50), p200: cut(mk.D.p200), net: Array.from(spx, (n, i) => Math.round(((mk.D.nh[a + i] - mk.D.nl[a + i]) / 100) * n)), wide: w.nh.map((x, i) => x - w.nl[i]), n: w.n }
+  return { d: ix.slice(a, b + 1), spy: Array.from(aligned(ctx, 'SPY').c.slice(a, b + 1), r2), p20: cut(mk.D.p20), p50: cut(mk.D.p50), p200: cut(mk.D.p200), net: Array.from(spx, (n, i) => Math.round(((mk.D.nh[a + i] - mk.D.nl[a + i]) / 100) * n)), wide: w.nh.map((x, i) => x - w.nl[i]), n: w.n, ...Object.fromEntries(C.SECTORS.map(([, , etf], j) => [etf, Array.from(mk.sec20[j].slice(a, b + 1), (x) => (Number.isFinite(x) ? Math.round(x) : null))])) }
 }
 
 /** Treasury's own table for this year on top of FRED's history. */

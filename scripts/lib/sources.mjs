@@ -15,6 +15,8 @@ const curl = (url, headers) => new Promise((ok) => execFile('curl', ['-sSL', '-m
 }))
 
 const rest = new Map() // site -> when it may be asked again, after it said "too many requests"
+/** How many times one address may be put off that way, ten seconds longer each time. A run that nobody waits for can take more. */
+export const patience = { busy: 6 }
 /** Site -> the last status it was given up on, 0 for no answer at all. Shown in the terminal, so that a failure explains itself. */
 export const refused = new Map()
 /** What is behind an address: null when nobody answers, undefined when there is no such page (404). */
@@ -30,7 +32,7 @@ const get = async (url, tries, read, cut, more) => {
     } catch { /* try the other way */ }
     if (status !== 404 && !MOCK) { const c = await curl(u, headers); if (c.status === 200) return cut(c.body); status = c.status || status }
     if (status === 404) return undefined
-    if (status === 429 && busy < 6) { rest.set(host, Math.max(rest.get(host) ?? 0, Date.now() + 10000 * ++busy)); continue } // everyone who asks this site waits
+    if (status === 429 && busy < patience.busy) { rest.set(host, Math.max(rest.get(host) ?? 0, Date.now() + 10000 * ++busy)); continue } // everyone who asks this site waits
     if (++i < tries) await wait(700 * 2 ** i)
   }
   refused.set(host, status); return null
@@ -65,6 +67,15 @@ export const table = (t) => { const [head, ...rows] = csv(t); return rows.filter
 const SITE = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', Accept: 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9', Origin: 'https://www.nasdaq.com', Referer: 'https://www.nasdaq.com/' }
 const nasdaq = async (path) => { try { return JSON.parse(await text(`https://api.nasdaq.com/api/${path}`, { headers: SITE })).data } catch { return null } }
 const yahooName = (s) => s.trim().toUpperCase().replace(/[/.]/g, '-') // BRK/B -> BRK-B
+/**
+ * When companies report next, from Nasdaq's calendar, one weekday at a time: {d: {day: 'JEF> STZ< ...'}, to: the last day that has anyone on it}, or null. '<' before the open, '>' after the close, where it says so.
+ * Until a company confirms a date, it is an estimate from earlier years; the calendar runs some seven weeks ahead.
+ */
+export const earnings = async (days) => {
+  const got = await pool(days, 4, async (d) => [d, ((await nasdaq(`calendar/earnings?date=${d}`))?.rows ?? []).map((r) => [yahooName(r.symbol), /pre-market/.test(r.time) ? '<' : /after-hours/.test(r.time) ? '>' : ''])])
+  const seen = new Set(), out = {}; for (const [d, l] of got) { const n = l.filter(([s]) => !seen.has(s) && seen.add(s)).map((q) => q.join('')).sort(); if (n.length) out[d] = n.join(' ') } // the first date of each counts
+  const all = Object.keys(out); return all.length ? { d: out, to: all.at(-1) } : null
+}
 /** Common stock, ADRs and partnership units; not preferreds, notes, warrants, rights, units, blank-check companies or funds. */
 const isStock = (r) => {
   const n = r.name.toLowerCase(), i = (r.industry ?? '').toLowerCase(), adr = /american deposit[ao]ry/.test(n)
