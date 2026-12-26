@@ -20,7 +20,7 @@ The overview has a daily chart with two tabs, SPY and QQQ, each with its key lev
 
 On the overview, market, rotation, leaders and holdings pages, click any stock or ETF to see its chart and numbers up close. On the rotation page, open a sector, an industry or a theme first to see its stocks. The chart has up to two years and works like the one on the overview, except that it zooms without a click first. The left and right arrow keys go to the next one in the list and keep the same stretch of time, also in full screen. Esc closes it.
 
-The enlarged chart has a trade plan: an entry, a stop (SL) and two targets (TP1, TP2), drawn after the last day and listed below. The rules follow Martin Luk's pullback entries and never chase a breakout. The entry is the nearest of the 10, 20 and 50-day averages below the price, and the stop is half an average daily range away, 5% at most. If the three averages sit close together, the entry is the highest of them and the stop goes below all three. Otherwise a stock under its 50-day average has no plan. For a holding, the stop and add line of the week's report are used where it has them.
+The enlarged chart has a trade plan: an entry, a stop (SL) and two targets (TP1, TP2), drawn after the last day and listed below. It waits for a pullback and never chases a breakout. The entry is the nearest of the 10, 20 and 50-day averages below the price, and the stop is half an average daily range away, 5% at most. If the three averages sit close together, the entry is the highest of them and the stop goes below all three. Otherwise a stock under its 50-day average has no plan. For a holding, the stop and add line of the week's report are used where it has them.
 
 Type in another price, or drag its tag on the chart. Fill in the most you want to lose to get the number of shares. Your changes stay in that browser, and **Reset** brings the rules back. Followed blindly over eleven years the rules came out about even, so a plan only settles what a mistake costs. It is not investment advice.
 
@@ -150,7 +150,7 @@ Historical statistics and personal research notes, not investment advice.
 
 總覽、大市、輪動、領先股、持倉五頁，點任何一檔股票或 ETF 都會放大，看走勢圖和詳細數字。輪動頁先點開板塊、行業或主題，就看到裡面的股票。圖最多有兩年，用法和總覽的圖一樣，只是不用先點，直接捲動就可以縮放。左右方向鍵換名單裡的下一檔，時間範圍不變，全螢幕時也可以。Esc 關閉。
 
-放大的圖有交易計劃：買入、停損（SL）和兩個停利位（TP1、TP2），畫在最後一天的右邊，下面列出數字和做法。規則參考 Martin Luk 的回檔買法，不追突破：買入價是收市價下方最近的一條 10、20 或 50 日線，停損是半個日波幅，最多 5%。三條均線靠得很近時，買入價是最高的一條，停損放在三條下面。除此以外，收市在 50 日線下面就沒有計劃。持倉有失效線或加碼線時，用週報的。
+放大的圖有交易計劃：買入、停損（SL）和兩個停利位（TP1、TP2），畫在最後一天的右邊，下面列出數字和做法。只在回檔時買，不追突破：買入價是收市價下方最近的一條 10、20 或 50 日線，停損是半個日波幅，最多 5%。三條均線靠得很近時，買入價是最高的一條，停損放在三條下面。除此以外，收市在 50 日線下面就沒有計劃。持倉有失效線或加碼線時，用週報的。
 
 可以直接改數字，也可以拖動圖上的標籤。填「最多虧」會算出股數。改過的數字只留在那個瀏覽器，按「還原」就回到規則。這套規則用十一年日線機械照做，大致不賺不賠，所以計劃只是先定好虧多少，不是投資建議。
 
