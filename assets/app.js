@@ -5,8 +5,8 @@
   let cur = null, want = '', turn = 0 // want and turn: only the last click counts when files arrive out of order
 
   // ---- files: plain script tags, because a page opened from disk may not fetch. V: the version index.html asks for, the same for all
-  const V = new URL(document.currentScript.src).search, load = (src) => new Promise((ok) => { const s = document.createElement('script'); s.src = src + V; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.append(s) }), asked = {}, once = (src) => (asked[src] ??= load(src))
-  const stocks = (w) => Promise.all([once(`data/weeks/${w}.stocks.js`), once('data/names.js')]).then(() => W.weeks[w]?.stocks) // only the rotation page needs them
+  const V = new URL(document.currentScript.src).search, load = (src) => new Promise((ok) => { const s = document.createElement('script'); s.src = src + V; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.append(s) }), asked = {}, done = new Set(), once = (src) => (asked[src] ??= load(src).then((ok) => (done.add(src), ok)))
+  const lists = (w) => [`data/weeks/${w}.stocks.js`, 'data/names.js'], stocks = (w) => Promise.all(lists(w).map(once)).then(() => W.weeks[w]?.stocks) // the stocks behind the tables of the market and rotation pages
   const charts = (w) => `data/weeks/${w}.charts.js`
   const week = (w) => { const e = W.toc.weeks.find((q) => q.w === w); return !e ? Promise.resolve({}) : Promise.all([e.scan && once(`data/weeks/${w}.scan.js`), e.report && once(`data/weeks/${w}.report.js`), App.lang === 'en' && e.en && once(`data/weeks/${w}.report.en.js`)]).then(() => W.weeks[w] ?? {}) }
   /** A week's report in the language on screen; Chinese when there is no English for it. */
@@ -27,7 +27,7 @@
     const n = width < 640 ? 26 : 52, last = L.w.length, from = Math.max(0, last - n), ws = L.w.slice(from), p = L.v.p50.slice(from), c = L.v.spy.slice(from), H = 92, top = 20, base = 72, cw = width / ws.length, lo = Math.min(...c), hi = Math.max(...c), py = (v) => top + 7 + (1 - (v - lo) / (hi - lo)) * (base - top - 14), have = new Set(W.toc.weeks.map((q) => q.w)), sel = ws.indexOf(cur.w)
     const cells = ws.map((w, i) => `<rect class="${have.has(w) ? 'go' : 'gone'}" data-w="${w}" x="${(i * cw).toFixed(1)}" width="${(cw - 1.5).toFixed(1)}" y="${top}" height="${base - top}" style="--p:${p[i] ?? 0}"/>`).join('')
     const months = ws.map((w, i) => [w, i]).filter(([w, i]) => i && w.slice(5, 7) !== ws[i - 1].slice(5, 7)).filter(([w], i) => width > 900 || i % 2 === 0).map(([w, i]) => `<text x="${(i * cw).toFixed(1)}" y="${H - 5}">${+w.slice(5, 7) === 1 ? w.slice(0, 4) : App.month(+w.slice(5, 7))}</text>`).join('')
-    const x = sel * cw, mid = Math.max(16, Math.min(width - 16, x + cw / 2)); return `<svg width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="${$t('近 {0} 週：顏色是站上 50 日線的比例，白線是 SPY', n)}">${cells}<path d="${c.map((v, i) => `${i ? 'L' : 'M'}${((i + 0.5) * cw - 0.75).toFixed(1)} ${py(v).toFixed(1)}`).join('')}" class="w0"/><path d="${c.map((v, i) => `${i ? 'L' : 'M'}${((i + 0.5) * cw - 0.75).toFixed(1)} ${py(v).toFixed(1)}`).join('')}" class="w1"/>${months}${sel >= 0 ? `<rect class="sel" x="${(x - 1.5).toFixed(1)}" width="${(cw + 1.5).toFixed(1)}" y="${top - 2.5}" height="${base - top + 5}"/><text x="${mid.toFixed(1)}" y="${top - 8}" text-anchor="middle" class="selt">${md(cur.w)}</text>` : ''}</svg>`
+    const x = sel * cw, mid = Math.max(16, Math.min(width - 16, x + cw / 2)); return `<svg width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="${$t('近 {0} 週：顏色是站上 50 日線的比例，線是 SPY', n)}">${cells}<path d="${c.map((v, i) => `${i ? 'L' : 'M'}${((i + 0.5) * cw - 0.75).toFixed(1)} ${py(v).toFixed(1)}`).join('')}" class="w0"/><path d="${c.map((v, i) => `${i ? 'L' : 'M'}${((i + 0.5) * cw - 0.75).toFixed(1)} ${py(v).toFixed(1)}`).join('')}" class="w1"/>${months}${sel >= 0 ? `<rect class="sel" x="${(x - 1.5).toFixed(1)}" width="${(cw + 1.5).toFixed(1)}" y="${top - 2.5}" height="${base - top + 5}"/><text x="${mid.toFixed(1)}" y="${top - 8}" text-anchor="middle" class="selt">${md(cur.w)}</text>` : ''}</svg>`
   }
   const shell = () => {
     const x = cur, i = W.toc.weeks.findIndex((q) => q.w === x.w), a = W.toc.weeks[i - 1]?.w, b = W.toc.weeks[i + 1]?.w, S = x.S
@@ -49,9 +49,9 @@
   }
   const route = async () => {
     const mine = ++turn, ws = W.toc.weeks, [a, b] = location.hash.slice(1).split('/'), i = Math.max(0, ws.some((q) => q.w === a) ? ws.findIndex((q) => q.w === a) : ws.length - 1), e = ws[i], pe = ws[i - 1], tab = App.tabs[b] ? b : 'overview'
-    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, tab === 'rotation' && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : tab === 'holdings' && e.charts ? once(charts(e.w)) : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
-    if (tab === 'leaders' && e.charts) once(charts(e.w)) // ready by the time one is clicked
-    cur = { w: e.w, e, pe, tab, K, now, C: now.charts, S: now.scan, R: report(now), PS: old.scan, PR: report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
+    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, (tab === 'rotation' || tab === 'market') && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : tab === 'holdings' && e.charts ? once(charts(e.w)) : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
+    if (tab === 'leaders') { if (e.charts) once(charts(e.w)); if (e.stocks) stocks(e.w) } // ready by the time one is clicked
+    card.close(); cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: report(now), PS: old.scan, PR: report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
   }
 
   /** The daily chart over the whole window, and back. App.zoom is the height it gets, or 0. */
@@ -60,19 +60,27 @@
   const fill = () => { const box = $('[data-live="day"]'), h = box && Math.round(innerHeight - box.querySelector('.hang').getBoundingClientRect().top - 12); if (box && h !== App.zoom) { App.zoom = h; box.innerHTML = App.live.day(); Charts.mount(box); Charts.sweep() } }
   addEventListener('resize', () => { if (App.zoom) fill() })
 
-  // ---- a leader up close, and on to the next one in the list it was opened from
+  // ---- a stock or an ETF up close, and on to the next one in the list it was opened from
   const card = $('#card'); let row = null
+  /** The files a close-up needs: a leader or a holding has its chart in the week's own file, everything else in data/prices/. */
+  const files = (s) => {
+    const lead = cur.S.stocks.some((r) => r.s === s), own = cur.e.charts && (lead || W.toc.watch.some((r) => r.t === s)), f = charts(cur.w), none = !own || (done.has(f) && !cur.now.charts?.s[s])
+    return [own && f, (none || !lead) && `data/prices/${Volume.nameOf(Volume.shelf(s))}.js`, ...(lead || !cur.e.stocks || cur.S.etfs.some((r) => r.s === s) ? [] : lists(cur.w))].filter(Boolean)
+  }
   const flip = async (i) => {
-    const mine = (row = { ...row, i }), put = () => { cur.C = cur.now.charts; card.innerHTML = App.card(cur, row.list[i], [i + 1, row.list.length]); card.append(tip); Charts.mount(card); Charts.sweep() }
-    hide(); put(); card.scrollTop = 0; if (cur.C || cur.tried || !cur.e.charts) return; await once(charts(cur.w)); cur.tried = true; if (row === mine && card.open) put()
+    const mine = (row = { ...row, i }), s = row.list[i], late = () => files(s).some((f) => !done.has(f)), put = () => { card.innerHTML = App.card(cur, s, [i + 1, row.list.length], late()); card.append(tip); Charts.mount(card); Charts.sweep() }
+    hide(); put(); card.scrollTop = 0; while (late()) { await Promise.all(files(s).map(once)); if (row !== mine || !card.open) return; put() }
+    const next = row.list[i + 1]; if (next) files(next).forEach(once)
   }
   const step = (n) => { const i = row.i + n; if (!n) return card.close(); if (i < 0 || i >= row.list.length) return; flip(i); (card.querySelector(`[data-step="${n}"]:enabled`) ?? card.querySelector('[data-step="0"]')).focus({ preventScroll: true }) }
-  card.addEventListener('close', () => { hide(); document.body.append(tip); card.innerHTML = ''; Charts.sweep() })
+  card.addEventListener('close', () => { if (card.open) return; hide(); document.body.append(tip); card.innerHTML = ''; Charts.sweep() })
   card.addEventListener('scroll', () => hide()); card.addEventListener('click', (ev) => { if (ev.target === card) card.close() }) // beside it
 
   // ---- clicks
   const again = (el) => { const id = el.dataset.liveOf, box = id && document.querySelector(`[data-live="${id}"]`); if (box) { box.innerHTML = App.live[id](); Charts.mount(box); Charts.sweep() } else draw(true) }
+  let finger = false; document.addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch' }, true)
   document.addEventListener('click', async (ev) => {
+    if (finger && ev.target.closest('.ck[data-tip]')) return // a finger has no other way to read what a box says
     const el = ev.target.closest('button,a,rect.go') ?? (getSelection().isCollapsed ? ev.target.closest('.has')?.querySelector('.op, [data-card]') : null); if (!el || el.tagName === 'A') return; const d = el.dataset
     if (d.go) location.hash = `${d.go}/${cur.tab}`
     else if (d.w) location.hash = `${d.w}/${cur.tab}`

@@ -1,10 +1,11 @@
 // Shared by every page: the data files call WEEKLY.*, everything else hangs off App.
 window.WEEKLY = {
   weeks: {}, // week -> {scan, report, english, stocks, charts}
+  shelves: {}, // the files of data/prices/ that are in
   index(d) { this.toc = d }, series(d) { this.long = d },
   scan(w, d) { (this.weeks[w] ??= {}).scan = d }, report(w, d) { (this.weeks[w] ??= {}).report = d },
   stocks(w, d) { (this.weeks[w] ??= {}).stocks = d }, charts(w, d) { (this.weeks[w] ??= {}).charts = d }, names(d) { this.company = d },
-  english(w, d) { (this.weeks[w] ??= {}).english = d }, words(d) { this.en = d }, days(d) { this.daily = d },
+  english(w, d) { (this.weeks[w] ??= {}).english = d }, words(d) { this.en = d }, days(d) { this.daily = d }, prices(i, d) { this.shelves[i] = d },
 }
 window.App = (() => {
   const A = { tabs: {}, live: {}, inner: {}, order: {}, lang: 'zh' }
@@ -83,6 +84,8 @@ window.App = (() => {
   A.chip = (t, tone = '') => (t ? `<span class="chip ${tone}">${A.esc(t)}</span>` : '')
   A.note = (t) => (t ? `<div class="note">${A.prose(t)}</div>` : '')
   A.none = (t) => `<p class="none">${t}</p>`
+  /** A symbol, or whatever else stands for it, as a button that opens its close-up (App.card). of: the list in A.order that the reader can then go through. */
+  A.see = (s, of, html = `<b>${A.esc(s)}</b>`, cls = 'op see', more = '') => `<button type="button" class="${cls}" data-card="${A.esc(s)}" data-of="${A.esc(of)}"${more}>${html}</button>`
   /** Part of a page that redraws by itself. */
   A.block = (id, f) => { A.live[id] = f; return `<div data-live="${id}">${f()}</div>` }
 
@@ -95,16 +98,16 @@ window.App = (() => {
 
   /** cols: {t: heading, f: row => html, v: row => sort value, c: class, tip}. A column without v cannot be sorted by.
    *  inner: {key: row => name, body: row => html, tip: row => text} makes every row open to show what is behind it.
-   *  card: row => symbol makes every row open that stock up close (App.card); A.order keeps them in the order on screen. */
-  A.table = ({ id, cols, rows, sort, dir = -1, limit = 0, cls = '', live, unit = $t('檔'), mark, inner, card }) => {
+   *  card: row => symbol makes every row open that symbol up close; A.order keeps them in the order on screen. order: the same, for a table where only some cell does. */
+  A.table = ({ id, cols, rows, sort, dir = -1, limit = 0, cls = '', live, unit = $t('檔'), mark, inner, card, order = card }) => {
     if (inner) A.inner[id] = (key) => { const r = rows.find((q) => inner.key(q) === key); return r ? under(cols.length, inner.body(r)) : '' }
     const line = (r) => {
-      const k = inner && `${id}|${inner.key(r)}`, on = !!k && opened.has(k), c = [mark?.(r) && 'now', (k || card) && 'has', on && 'open'].filter(Boolean).join(' '), cell = (q, i) => (card && !i ? `<button type="button" class="op see" data-card="${A.esc(card(r))}" data-of="${id}">${q.f(r)}</button>` : k && !i ? `<button type="button" class="op" data-open="${A.esc(k)}" aria-expanded="${on}" data-tip="${A.esc(inner.tip(r))}">${q.f(r)}</button>` : q.f(r))
+      const k = inner && `${id}|${inner.key(r)}`, on = !!k && opened.has(k), c = [mark?.(r) && 'now', (k || card) && 'has', on && 'open'].filter(Boolean).join(' '), cell = (q, i) => (card && !i ? A.see(card(r), id, q.f(r)) : k && !i ? `<button type="button" class="op" data-open="${A.esc(k)}" aria-expanded="${on}" data-tip="${A.esc(inner.tip(r))}">${q.f(r)}</button>` : q.f(r))
       return `<tr${c ? ` class="${c}"` : ''}>${cols.map((q, i) => `<td class="${q.c ?? ''}">${cell(q, i)}</td>`).join('')}</tr>${on ? A.inner[id](inner.key(r)) : ''}`
     }
-    const [k, way] = A.ui(`sort-${id}`, [sort, dir]), col = cols[k], by = col?.v
-    const list = by ? [...rows].sort((a, b) => { const x = by(a), y = by(b); return nil(x) ? 1 : nil(y) ? -1 : (x < y ? -1 : x > y ? 1 : 0) * way }) : rows, show = limit ? Math.max(limit, A.ui(`more-${id}`, 0)) : list.length; if (card) A.order[id] = list.map(card)
-    const head = cols.map((c, i) => `<th class="${c.c ?? ''}"${c.tip ? ` data-tip="${A.esc(c.tip)}"` : ''}${by && i === k ? ` aria-sort="${way < 0 ? 'descending' : 'ascending'}"` : ''}>${c.v ? `<button type="button" data-sort="${id}" data-i="${i}" data-dir="${i === k ? -way : c.up ? 1 : -1}" data-live-of="${live ?? ''}">${c.t}</button>` : c.t}</th>`).join('')
+    const kept = `${id}-${cols.length}`, [k, way] = A.ui(`sort-${kept}`, [sort, dir]), col = cols[k], by = col?.v
+    const list = by ? [...rows].sort((a, b) => { const x = by(a), y = by(b); return nil(x) ? 1 : nil(y) ? -1 : (x < y ? -1 : x > y ? 1 : 0) * way }) : rows, show = limit ? Math.max(limit, A.ui(`more-${id}`, 0)) : list.length; if (order) A.order[id] = list.map(order)
+    const head = cols.map((c, i) => `<th class="${c.c ?? ''}"${c.tip ? ` data-tip="${A.esc(c.tip)}"` : ''}${by && i === k ? ` aria-sort="${way < 0 ? 'descending' : 'ascending'}"` : ''}>${c.v ? `<button type="button" data-sort="${kept}" data-i="${i}" data-dir="${i === k ? -way : c.up ? 1 : -1}" data-live-of="${live ?? ''}">${c.t}</button>` : c.t}</th>`).join('')
     return `<div class="tw${inner ? ' box' : ''}"><table class="${cls}"><thead><tr>${head}</tr></thead><tbody>${list.slice(0, show).map(line).join('')}</tbody></table></div>${list.length > show ? `<button type="button" class="more" data-more="${id}" data-n="${show + 50}" data-live-of="${live ?? ''}">${$t('再顯示 {0} {1}（共 {2}）', Math.min(50, list.length - show), unit, list.length)}</button>` : ''}`
   }
   /** One shaded cell; p from 0 to 100. */

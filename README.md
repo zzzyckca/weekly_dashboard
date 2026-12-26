@@ -18,7 +18,11 @@ The menu at the top right switches between Chinese and English, and the browser 
 
 The overview has a daily chart with two tabs, SPY and QQQ, each with its key levels and a volume profile with VAH, POC and VAL. The lines are the 20-day (blue), 50-day (green), 30-week (orange) and 200-day (purple) averages. Buttons choose one month to five years. Drag the chart to move it, click it and scroll to zoom (two fingers on a phone), and double-click to go back. The volume profile follows the days on screen. **Full screen** opens the chart over the whole window: the left and right arrow keys change the week, and Esc closes it.
 
-Every holding opens to a chart of its last six months, with the same lines and VAH, POC and VAL. On the leaders page, click a stock to see its chart and numbers up close; the left and right arrow keys go to the next one, and Esc closes it.
+Every holding opens to a chart of its last six months, with the same lines and VAH, POC and VAL.
+
+On the overview, market, rotation and leaders pages, click any stock or ETF to see its chart and numbers up close. On the rotation page, open a sector, an industry or a theme first to see its stocks. The left and right arrow keys go to the next one in the list, and Esc closes it.
+
+The button at the top right switches between light and dark.
 
 ### Update it
 
@@ -73,6 +77,7 @@ Edit `data/watchlist.json`. Names with `holding: true` get advice in the report;
 | `assets/en.js` | English for the page's texts and ETF names | Only when a name is added |
 | `data/series.js` | Ten years of weekly and three years of daily history | `scan` |
 | `data/days.js` | Five years of SPY and QQQ day by day, with the volume at each price. Keep it: Yahoo only has fine detail for the last 60 days | `scan` |
+| `data/prices/` | Two years of daily prices of every stock and ETF on the pages, about 1,900, in 48 files. The page loads only the file it needs. Written anew by every scan | `scan` |
 | `data/index.js` | One line per week | `scan` and `check` |
 | `data/names.js` | Company names by symbol | `scan` |
 | `data/universe.json` | The stock list of the last scan, used when Nasdaq cannot be reached | `scan` |
@@ -137,7 +142,11 @@ Historical statistics and personal research notes, not investment advice.
 
 總覽的日線圖有 SPY 和 QQQ 兩個分頁，各有關鍵價位和成交量分布，標明 VAH、POC、VAL。四條線是 20 日線（藍）、50 日線（綠）、30 週線（橙）和 200 日線（紫）。按鈕可以選一個月到五年。拖動圖可以左右移，點一下圖再捲動可以縮放（手機用兩指），連點兩下還原。成交量分布會跟著圖上的日子重新計算。按「全螢幕」，圖會鋪滿整個視窗：左右方向鍵換週，Esc 退出。
 
-持倉頁每一檔打開都有最近六個月的走勢圖，一樣有那四條線和 VAH、POC、VAL。領先股頁點一檔會放大，看走勢圖和詳細數字：左右方向鍵換下一檔，Esc 關閉。
+持倉頁每一檔打開都有最近六個月的走勢圖，一樣有那四條線和 VAH、POC、VAL。
+
+總覽、大市、輪動、領先股四頁，點任何一檔股票或 ETF 都會放大，看走勢圖和詳細數字。輪動頁先點開板塊、行業或主題，就看到裡面的股票。左右方向鍵換名單裡的下一檔，Esc 關閉。
+
+右上角的按鈕切換淺色和深色。
 
 ### 更新
 
@@ -192,6 +201,7 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 | `assets/en.js` | 頁面文字和 ETF 名稱的英文 | 加新名稱才動 |
 | `data/series.js` | 十年每週、三年每日的長線數據 | `scan` |
 | `data/days.js` | SPY 和 QQQ 五年的每一天，連同每個價位的成交量。不要刪：Yahoo 只保留最近 60 天的細節 | `scan` |
+| `data/prices/` | 頁面上每一檔股票和 ETF 兩年的日線，約 1,900 檔，分成 48 個檔案，頁面只載入用到的那一個。每次掃描整批重寫 | `scan` |
 | `data/index.js` | 每週一行的目錄 | `scan` 和 `check` |
 | `data/names.js` | 股票代號對公司名 | `scan` |
 | `data/universe.json` | 上次掃描的股票名單，Nasdaq 連不上時沿用 | `scan` |

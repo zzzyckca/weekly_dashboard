@@ -279,7 +279,7 @@ export const buildMarket = ({ bars, ix, members, info, themes, revenue }) => {
       const rs = rk.map((q) => q.get(k)), ok = rs.filter((x) => x !== undefined), rev = revenue?.(k, ix[t])
       return { s: k, n: i.name, i: i.industry ?? '', g: sectorName(sectorOf(k)), c: r2(s.c[t]), w: r2(pct(s.a[t], s.a[w1])), rs1: Math.floor(rs[0]), rs3: Math.floor(rs[1]), rs6: rs[2] === undefined ? null : Math.floor(rs[2]), rs: r1(ok.reduce((a, b) => a + b, 0) / ok.length), off: r1(pct(s.a[t], s.hi[t])), dd: r1(100 * dd), adr: r1((100 * adr) / m), dv: Math.round(dv / dm / 1e6), wks, sp: inSpx(k, t) ? 1 : 0, rev: rev?.yoy ?? null, q: rev?.q ?? null }
     }).filter(Boolean).sort((a, b) => b.rs - a.rs)
-    const gone = [...prev].filter((k) => !L.has(k)).map((k) => ({ s: k, n: info.get(k).name, i: info.get(k).industry ?? '', w: r2(pct(S.get(k).a[t], S.get(k).a[w1])) })).sort((a, b) => a.w - b.w)
+    const gone = [...prev].filter((k) => !L.has(k)).map((k) => ({ s: k, n: info.get(k).name, i: info.get(k).industry ?? '', c: r2(S.get(k).c[t]), w: r2(pct(S.get(k).a[t], S.get(k).a[w1])) })).sort((a, b) => a.w - b.w)
     const gridWeeks = weekEnds.slice(-26)
     const grid = { d: gridWeeks.map((i) => ix[i]), rows: SECTORS.map(([, id, , zh], j) => ({ id, zh, v: gridWeeks.map((i) => Math.round(sec20[j][i])) })), score: gridWeeks.map((i) => Math.round(D.score[i])), spx: gridWeeks.map((i) => Math.round(D.p20[i])) }
     return {
@@ -290,8 +290,8 @@ export const buildMarket = ({ bars, ix, members, info, themes, revenue }) => {
     }
   }
   /**
-   * Every stock behind the sector, industry and theme tables of a finished scan M. One row per stock:
-   * [symbol, industry no., sector no., week %, four weeks %, rank among all stocks, rank inside the index, % off the 52-week high, marks, points added to the index, % of the index]
+   * Every stock behind the sector, industry and theme tables of a finished scan M, and those that lead or led last week. One row per stock:
+   * [symbol, industry no., sector no., close, week %, four weeks %, rank among all stocks, rank inside the index, % off the 52-week high, marks, points added to the index, % of the index]
    * Ranks are the share of stocks with a smaller three-month gain. Marks add up: 1 within 15% of the high, 2 above the 21-day EMA, 4 above the 50-day line, 8 above the 20-day line, 16 too new to have one.
    * A leader has a rank of 80 or more and marks 1, 2 and 4, so these rows give the same counts as the tables.
    */
@@ -299,10 +299,10 @@ export const buildMarket = ({ bars, ix, members, info, themes, revenue }) => {
     const w1 = weekEnds[weekEnds.length - 2], w4 = weekEnds[weekEnds.length - 5], ind = M.industries.map((x) => x.g), no = new Map(ind.map((g, i) => [g, i])), sec = SECTORS.map((x) => x[2])
     const inTheme = Object.fromEntries(themes.filter(([g]) => M.themes.some((x) => x.g === g)).map(([g, q]) => [g, q.filter((k) => S.has(k) && info.get(k)?.liquid && inWide(k, t))]))
     const wide = ranks('r63', t), index = pctRank([...big].filter(([, f]) => f[t]).map(([k]) => [k, S.get(k).r63[t]])), add = new Map(weights(t, w1).map((x) => [x.s, x])), whole = (x) => (Number.isFinite(x) ? Math.floor(x) : null)
-    const indOf = (k) => (info.get(k)?.liquid && inWide(k, t) ? no.get(info.get(k).industry) ?? -1 : -1), secOf = (k) => (inSpx(k, t) ? SECTORS.findIndex((x) => x[0] === sectorOf(k)) : -1), listed = new Set(Object.values(inTheme).flat())
+    const indOf = (k) => (info.get(k)?.liquid && inWide(k, t) ? no.get(info.get(k).industry) ?? -1 : -1), secOf = (k) => (inSpx(k, t) ? SECTORS.findIndex((x) => x[0] === sectorOf(k)) : -1), listed = new Set([...Object.values(inTheme).flat(), ...leaders(t), ...leaders(w1)])
     const rows = [...S.keys()].filter((k) => listed.has(k) || indOf(k) >= 0 || secOf(k) >= 0).sort().map((k) => {
       const s = S.get(k), a = s.a[t], x = add.get(k)
-      return [k, indOf(k), secOf(k), r1(pct(a, s.a[w1])), r1(pct(a, s.a[w4])), whole(wide.get(k)), secOf(k) < 0 ? null : whole(index.get(k)), r1(pct(a, s.hi[t])), (a >= 0.85 * s.hi[t] ? 1 : 0) + (a > s.e21[t] ? 2 : 0) + (a > s.s50[t] ? 4 : 0) + (a > s.s20[t] ? 8 : 0) + (s.s20[t] === s.s20[t] ? 0 : 16), x ? Math.round(x.c * 1000) / 1000 : null, x ? r2(x.m) : null]
+      return [k, indOf(k), secOf(k), r2(s.c[t]), r1(pct(a, s.a[w1])), r1(pct(a, s.a[w4])), whole(wide.get(k)), secOf(k) < 0 ? null : whole(index.get(k)), r1(pct(a, s.hi[t])), (a >= 0.85 * s.hi[t] ? 1 : 0) + (a > s.e21[t] ? 2 : 0) + (a > s.s50[t] ? 4 : 0) + (a > s.s20[t] ? 8 : 0) + (s.s20[t] === s.s20[t] ? 0 : 16), x ? Math.round(x.c * 1000) / 1000 : null, x ? r2(x.m) : null]
     })
     return { sec, ind, themes: inTheme, rows }
   }
@@ -328,7 +328,8 @@ export const scanEtfs = ({ list, bars, ix, t, weekEnds, tail = 8 }) => {
   for (const e of list) {
     const x = get(e.s); if (!x || !Number.isFinite(x.a[t])) { late.push(e.s); continue }
     if (!(x.raw[t] === x.raw[t])) late.push(e.s)
-    const row = { s: e.s, n: e.n, g: e.g, w: r2(pct(x.a[t], x.a[w1])), wp: r2(pct(x.c[t], x.c[w1])), w4: r2(pct(x.a[t], x.a[w4])) }
+    let hi = -Infinity; for (let i = Math.max(0, t - 251); i <= t; i++) if (x.h[i] > hi) hi = x.h[i]
+    const row = { s: e.s, n: e.n, g: e.g, c: r2(x.c[t]), off: r1(pct(x.c[t], hi)), w: r2(pct(x.a[t], x.a[w1])), wp: r2(pct(x.c[t], x.c[w1])), w4: r2(pct(x.a[t], x.a[w4])) }
     for (const k of ['a', 'b']) row[k] = [t, ...prior].map((i) => r1(strength(x.a, i, LEGS[k])))
     const pts = e.s === 'SPY' ? null : rotation(x.a, spy.a, weekEnds)
     if (pts) { row.q = quadrant(pts[pts.length - 1]); row.q1 = quadrant(pts[pts.length - 2]) }
@@ -359,21 +360,10 @@ export const ticker = (x, ix, t, weekEnds) => {
 
 /** One short bar with several times the volume of both its neighbours is a block or a late report, not trading at that price. It gets their average. */
 const calm = (bars) => { const usual = bars.reduce((s, b) => s + b[2], 0) / bars.length; return bars.map((b, i) => { const p = bars[i - 1], n = bars[i + 1]; return p && n && b[2] > 3 * usual && b[2] > 3 * Math.max(p[2], n[2]) ? [b[0], b[1], (p[2] + n[2]) / 2] : b }) }
-/** Number of the first step, and the volume in each step from there up. bars: [[high, low, volume], ...]; a bar's volume is spread evenly between its low and its high. */
-const pour = (bars, step) => {
-  const lo = Math.floor(Math.min(...bars.map((b) => b[1])) / step), v = new Array(Math.floor(Math.max(...bars.map((b) => b[0])) / step) - lo + 1).fill(0)
-  for (const [h, low, n] of bars) {
-    const a = low / step - lo, z = h / step - lo; if (z - a < 1e-6) { v[Math.floor(a)] += n; continue }
-    for (let i = Math.floor(a); i < v.length && i < z; i++) v[i] += (n * (Math.min(z, i + 1) - Math.max(a, i))) / (z - a)
-  }
-  return [lo, v]
-}
 /** A day of data/days.js: [number of the first half dollar, volume in each half dollar from there up, in 10,000 shares]. */
-export const dayVolume = (bars) => { const [lo, v] = pour(calm(bars), Volume.HALF); return [lo, ...v.map((x) => Math.round(x / 1e4))] }
+export const dayVolume = (bars) => { const [lo, v] = Volume.pour(calm(bars), Volume.HALF); return [lo, ...v.map((x) => Math.round(x / 1e4))] }
 
 const median = (x) => { const s = [...x].sort((a, b) => a - b), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : null }
-/** The step for a stock's profile: the smallest of 0.01, 0.02, 0.05, 0.1, 0.2... that cuts its range into 60 steps or fewer. Finer ones would only show how the hours were cut, not where the stock was traded. */
-export const stepOf = (range) => { let k = 0.01; for (;;) { for (const m of [1, 2, 5]) if (range <= 60 * k * m + 1e-9) return Math.round(k * m * 100) / 100; k *= 10 } }
 /**
  * A day's hourly bars inside the day's own range, or null when they are missing or cover only a part of the day.
  * After some events (a spin-off, a new ratio of depositary shares) Yahoo restates the hourly prices and not the daily ones; the middle of the day says by how much. Of a few listings it only has a close for the day, and then the hours stand as they are.
@@ -390,7 +380,7 @@ const wholeHours = (bars, h, l) => {
 export const stockProfile = (days, hours) => {
   const got = days.map(([d, h, l]) => wholeHours(hours?.get(d), h, l)), spare = days.map((r, i) => { const s = got[i]?.reduce((q, b) => q + b[2], 0); return s && r[3] ? r[3] / s : null }), usual = (i) => median(spare.slice(Math.max(0, i - 5), i + 6).filter(Boolean)) ?? 1
   const bars = days.flatMap(([, h, l, v], i) => (got[i]?.length ? calm(got[i]).map(([x, y, n]) => [x, y, n * usual(i)]) : v > 0 ? [[h, l, v]] : [])); if (!bars.length) return null
-  const step = stepOf(Math.max(...days.map((r) => r[1])) - Math.min(...days.map((r) => r[2]))), [lo, v] = pour(bars, step), top = Math.max(...v)
+  const step = Volume.stepOf(Math.max(...days.map((r) => r[1])) - Math.min(...days.map((r) => r[2]))), [lo, v] = Volume.pour(bars, step), top = Math.max(...v)
   return [lo, step, ...Volume.area(v), ...v.map((x) => Math.round((99 * x) / top))]
 }
 

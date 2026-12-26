@@ -85,6 +85,13 @@ export const chartWeek = (ctx, friday, scan, hours, rows) => {
   return { d, s }
 }
 
+/** Two years of daily prices of the given symbols, for data/prices/ (see Volume.pack): {d: sessions, s: Map symbol -> days in short}. */
+export const priceBook = (ctx, t, symbols) => {
+  const from = Math.max(0, t + 1 - Volume.KEEP), d = ctx.ix.slice(from, t + 1), s = new Map()
+  for (const k of symbols) { const x = aligned(ctx, ctx.watch.find((w) => w.t === k)?.y ?? k), l = []; if (!x) continue; for (let i = from; i <= t; i++) if (x.c[i] === x.c[i]) l.push([ctx.ix[i], x.o[i], x.h[i], x.l[i], x.c[i], x.v[i] || 0]); if (l.length >= 5) s.set(k, Volume.pack(l, d, { candles: Volume.KEEP - Volume.BEFORE, volume: true })) }
+  return { d, s }
+}
+
 // ---- one week ------------------------------------------------------------------------------------------------
 
 export const scanWeek = (ctx, friday, { hy, ig, yields, late = [] } = {}) => {
@@ -115,8 +122,8 @@ export const scanWeek = (ctx, friday, { hy, ig, yields, late = [] } = {}) => {
 export const stockWeek = (ctx, friday, scan, hold) => {
   const { ends, mk, ix } = ctx, i = ends.findIndex((e) => e[0] === friday), we = ends.slice(Math.max(0, i - 120), i + 1).map((e) => e[1]), d = mk.detail(ends[i][1], we, scan), by = new Map(d.rows.map((r) => [r[0], r]))
   if (hold) for (const [etf, list] of Object.entries(hold.w)) for (const [k, w] of list) {
-    const n = d.sec.indexOf(etf), r = by.get(k) ?? (d.rows.push([k, -1, n, null, null, null, null, null, 0, null, null]), d.rows.at(-1)) // held, but without a price of its own here
-    r[2] = n; r[11] = w
+    const n = d.sec.indexOf(etf), r = by.get(k) ?? (d.rows.push([k, -1, n, null, null, null, null, null, null, 0, null, null]), d.rows.at(-1)) // held, but without a price of its own here
+    r[2] = n; r[12] = w
   }
   return { asof: ix[ends[i][1]], hold: hold?.d ?? null, ...d }
 }

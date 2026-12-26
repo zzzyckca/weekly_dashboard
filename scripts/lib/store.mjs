@@ -4,6 +4,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import '../../assets/volume.js'
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const DATA = process.env.WEEKLY_DATA || path.join(ROOT, 'data')
@@ -19,7 +20,7 @@ const lines = (v, depth) => {
   const k = Object.entries(v).filter((e) => e[1] !== undefined); return k.length ? `{\n${k.map(([a, b]) => `${JSON.stringify(a)}: ${pack(b)}`).join(',\n')}\n}` : '{}'
 }
 const write = (p, t) => { fs.mkdirSync(path.dirname(p), { recursive: true }); const tmp = p + '.tmp'; fs.writeFileSync(tmp, t); fs.renameSync(tmp, p) }
-const HEAD = /^\s*WEEKLY\.(\w+)\(\s*(?:"([\d-]+)"\s*,)?/
+const HEAD = /^\s*WEEKLY\.(\w+)\(\s*(?:"([\d-]+)"\s*,|\d+\s*,)?/
 
 /** The JSON inside a data file. Throws with a line number when it does not parse. */
 export const load = (p) => {
@@ -44,7 +45,7 @@ export const saveEnglish = (w, d) => write(path.join(WEEKS, `${w}.report.en.js`)
 export const saveReport = (w, d) => write(reportPath(w), `WEEKLY.report("${w}", ${JSON.stringify(d, null, 1)});\n`)
 /** The stocks behind the week's tables. A re-run that has no ETF weights keeps the ones already there. */
 export const saveStocks = (w, d) => {
-  const old = d.hold ? null : tryLoad(stocksPath(w)); if (old?.hold) { const was = new Map(old.rows.filter((r) => r[11] !== undefined).map((r) => [r[0], r[11]])); d.hold = old.hold; for (const r of d.rows) if (was.has(r[0])) r[11] = was.get(r[0]) }
+  const old = d.hold ? null : tryLoad(stocksPath(w)); if (old?.hold) { const was = new Map(old.rows.filter((r) => r[12] !== undefined).map((r) => [r[0], r[12]])); d.hold = old.hold; for (const r of d.rows) if (was.has(r[0])) r[12] = was.get(r[0]) }
   write(stocksPath(w), `WEEKLY.stocks("${w}", ${lines(d, 2)});\n`)
 }
 /** Symbol -> company, for every stock any week lists. Names of stocks that are gone stay, because older weeks still show them. */
@@ -65,6 +66,14 @@ export const saveDays = (now) => {
   }
   write(path.join(DATA, 'days.js'), `WEEKLY.days(${lines(out, 2)});\n`)
 }
+const PRICES = path.join(DATA, 'prices')
+/** data/prices/: the days of every stock and ETF, spread over a fixed number of files. A symbol that is not in the new book any more keeps the days it had, because older weeks still name it. */
+export const savePrices = ({ d, s }) => {
+  const files = Array.from({ length: Volume.SHELVES }, () => ({}))
+  for (let i = 0; i < files.length; i++) { const old = tryLoad(path.join(PRICES, `${Volume.nameOf(i)}.js`)); for (const [k, e] of Object.entries(old?.s ?? {})) { if (s.has(k)) continue; const l = Volume.unpack(e, old.d).filter((r) => r[0] >= d[0]); if (l.length >= 5) files[i][k] = Volume.pack(l, d, { candles: Math.min(Volume.KEEP - Volume.BEFORE, e.b.length / 4), volume: true }) } }
+  for (const [k, e] of s) files[Volume.shelf(k)][k] = e
+  files.forEach((f, i) => write(path.join(PRICES, `${Volume.nameOf(i)}.js`), `WEEKLY.prices(${i}, ${lines({ d, s: Object.fromEntries(Object.entries(f).sort((a, b) => (a[0] < b[0] ? -1 : 1))) }, 2)});\n`))
+}
 export const loadIndex = () => tryLoad(path.join(DATA, 'index.js'))
 export const loadWatch = () => readJson(path.join(DATA, 'watchlist.json'))
 /** The stock list of the last run and the index members over time: {stocks: [{s, name, sector, industry, cap, stock}], members: [[symbol, index, from, to, sector]]} */
@@ -82,7 +91,7 @@ const english = () => Object.fromEntries([...Object.entries(config('industry-nam
 /** Puts a fingerprint of all code and data behind the addresses in index.html. A browser may hold on to a file for ten minutes after a push; at a new address it fetches the new one at once. */
 const stamp = () => {
   if (DATA !== path.join(ROOT, 'data')) return // a scratch copy of the data
-  const h = crypto.createHash('sha256'); for (const dir of [path.join(ROOT, 'assets'), DATA, WEEKS]) for (const f of fs.readdirSync(dir).filter((x) => /\.(js|css)$/.test(x)).sort()) h.update(f).update(fs.readFileSync(path.join(dir, f)))
+  const h = crypto.createHash('sha256'); for (const dir of [path.join(ROOT, 'assets'), DATA, WEEKS, PRICES].filter((x) => fs.existsSync(x))) for (const f of fs.readdirSync(dir).filter((x) => /\.(js|css)$/.test(x)).sort()) h.update(f).update(fs.readFileSync(path.join(dir, f)))
   const p = path.join(ROOT, 'index.html'), v = h.digest('hex').slice(0, 8), t = fs.readFileSync(p, 'utf8'), n = t.replace(/((?:src|href)="(?:assets|data)\/[\w.-]+\.(?:js|css))(?:\?v=\w+)?"/g, `$1?v=${v}"`); if (n !== t) write(p, n)
 }
 

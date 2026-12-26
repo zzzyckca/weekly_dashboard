@@ -1,6 +1,6 @@
 // Days of trading: how the data files keep them, the volume at each price, and the average of weekly closes. The page and scripts/ both use this file, so there is one way of counting.
 //
-// Two files hold days. data/days.js has SPY and QQQ for five years, to move through. data/weeks/*.charts.js has the last six months of each week's leaders and holdings, which stand still.
+// Three places hold days. data/days.js has SPY and QQQ for five years, to move through. data/weeks/*.charts.js has the last six months of each week's leaders and holdings, with a volume profile from hourly bars. data/prices/ has two years of every stock and ETF, without one.
 //
 // A day, as data/days.js keeps it: [date, open, high, low, close, grade, ...]
 //   grade "f" or "h": worked out from five-minute or hourly bars. Then the number of the first half dollar that was traded, and the volume in each half dollar from there up.
@@ -8,6 +8,17 @@
 // Volumes are in units of 10,000 shares.
 globalThis.Volume = (() => {
   const HALF = 0.5
+  /** Number of the first step, and the volume in each step from there up. bars: [[high, low, volume], ...]; a bar's volume is spread evenly between its low and its high. */
+  const pour = (bars, step) => {
+    const lo = Math.floor(Math.min(...bars.map((b) => b[1])) / step), v = new Array(Math.floor(Math.max(...bars.map((b) => b[0])) / step) - lo + 1).fill(0)
+    for (const [h, low, n] of bars) {
+      const a = low / step - lo, z = h / step - lo; if (z - a < 1e-6) { v[Math.floor(a)] += n; continue }
+      for (let i = Math.floor(a); i < v.length && i < z; i++) v[i] += (n * (Math.min(z, i + 1) - Math.max(a, i))) / (z - a)
+    }
+    return [lo, v]
+  }
+  /** The step for a stock's profile: the smallest of 0.01, 0.02, 0.05, 0.1, 0.2... that cuts its range into 60 steps or fewer. Finer ones would only show how the hours were cut, not where the stock was traded. */
+  const stepOf = (range) => { let k = 0.01; for (;;) { for (const m of [1, 2, 5]) if (range <= 60 * k * m + 1e-9) return Math.round(k * m * 100) / 100; k *= 10 } }
 
   /** The fullest step, and the first and last step of the value area: it grows from the fullest one, two steps up or two steps down, whichever holds more, until 70% of the volume is inside. */
   const area = (v) => {
@@ -17,6 +28,12 @@ globalThis.Volume = (() => {
   }
   /** {lo, step, v: volume in each step from lo up, all, va: [VAL, POC, VAH]}. lo: the number of the first step. POC is the middle of the fullest step. */
   const profile = (lo, step, v, [a, top, z] = area(v) ?? []) => { const p = (n) => Math.round((lo + n) * step * 1e4) / 1e4; return a === undefined ? null : { lo: p(0), step, v, all: v.reduce((x, y) => x + y, 0), va: [p(a), p(top + 0.5), p(z + 1)] } }
+
+  /** The same for candles of which only the day's volume is known, spread evenly from the low to the high of each day. rows: [[date, open, high, low, close, volume], ...] */
+  const rough = (rows) => {
+    const l = rows.filter((r) => r[5] > 0).map((r) => [r[2], r[3], r[5]]); if (!l.length) return null
+    const step = stepOf(Math.max(...rows.map((r) => r[2])) - Math.min(...rows.map((r) => r[3]))), [lo, v] = pour(l, step); return profile(lo, step, v)
+  }
 
   /** The volume profile of a list of days. */
   const at = (days, step = HALF) => {
@@ -62,25 +79,34 @@ globalThis.Volume = (() => {
   }
 
   /** Six months: the candles of a chart that stands still. The closes of `BEFORE` days in front of them are there for the averages. */
-  const CANDLES = 130, BEFORE = 199
+  const CANDLES = 130, BEFORE = 199, KEEP = 505
+  /** data/prices/ is cut into this many files, so that a look at one stock takes one small download. The name of a stock says which file. */
+  const SHELVES = 48, shelf = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7) % SHELVES, nameOf = (i) => String(i).padStart(2, '0')
   /**
    * A stock's days in short: whole cents, each counted from the number before it.
-   * c: closes before the candles. b: four numbers a candle, from the last close to the open, from the body up to the high, from the body down to the low, from the open to the close. no: the sessions it did not trade in, by their place in `sessions`.
-   * rows: [[date, open, high, low, close], ...], in order, the last ones of the list `sessions`.
+   * c: closes before the candles. b: four numbers a candle, from the last close to the open, from the body up to the high, from the body down to the low, from the open to the close. v, if asked for: a unit, and the volume of each candle in it, to about three figures. no: the sessions it did not trade in, by their place in `sessions`.
+   * rows: [[date, open, high, low, close, volume], ...], in order, the last ones of the list `sessions`. candles: how many of the last days keep more than their close.
    */
-  const pack = (rows, sessions) => {
+  const pack = (rows, sessions, { candles = CANDLES, volume = false } = {}) => {
     const n = (x) => Math.round(x * 100), c = [], b = [], have = new Set(rows.map((r) => r[0])), no = sessions.flatMap((d, i) => (d > rows[0][0] && !have.has(d) ? [i] : [])); let was = 0
-    rows.forEach((r, i) => { const [o, h, l, k] = r.slice(1, 5).map(n); if (i < rows.length - CANDLES) c.push(k - was); else b.push(o - was, h - Math.max(o, k), Math.min(o, k) - l, k - o); was = k })
-    return { c, b, ...(no.length ? { no } : {}) }
+    rows.forEach((r, i) => { const [o, h, l, k] = r.slice(1, 5).map(n); if (i < rows.length - candles) c.push(k - was); else b.push(o - was, h - Math.max(o, k), Math.min(o, k) - l, k - o); was = k })
+    const vol = rows.slice(c.length).map((r) => r[5] || 0), u = 10 ** Math.max(0, Math.floor(Math.log10([...vol].sort((x, y) => x - y)[vol.length >> 1] || 1)) - 2)
+    return { c, b, ...(volume ? { v: [u, ...vol.map((x) => Math.round(x / u))] } : {}), ...(no.length ? { no } : {}) }
   }
   /** Back to rows. A day from before the candles has its close four times. */
-  const unpack = ({ c, b, no = [] }, sessions) => {
+  const unpack = ({ c, b, v, no = [] }, sessions) => {
     const skip = new Set(no); let was = 0
     return sessions.filter((_, i) => !skip.has(i)).slice(-(c.length + b.length / 4)).map((d, i) => {
       if (i < c.length) { was += c[i]; return [d, ...Array(4).fill(was / 100)] }
-      const j = 4 * (i - c.length), o = was + b[j], k = o + b[j + 3]; was = k; return [d, o / 100, (Math.max(o, k) + b[j + 1]) / 100, (Math.min(o, k) - b[j + 2]) / 100, k / 100]
+      const j = 4 * (i - c.length), o = was + b[j], k = o + b[j + 3]; was = k; return [d, o / 100, (Math.max(o, k) + b[j + 1]) / 100, (Math.min(o, k) - b[j + 2]) / 100, k / 100, ...(v ? [v[i - c.length + 1] * v[0]] : [])]
     })
   }
 
-  return { HALF, CANDLES, BEFORE, area, profile, at, stepFor, weeks, weekOf, weekMean, pack, unpack }
+  /** What else a year of candles tells: mean day's range over 20 days in %, traded per day over three months in millions, deepest fall from a high in three months in %. */
+  const traits = (rows) => {
+    const l = rows.slice(-63), m = rows.slice(-20); let top = 0, dd = 0; for (const r of l) { top = Math.max(top, r[4]); dd = Math.min(dd, r[4] / top - 1) }
+    return { adr: (100 * m.reduce((a, r) => a + r[2] / r[3] - 1, 0)) / m.length, dv: l.reduce((a, r) => a + (r[5] || 0) * r[4], 0) / l.length / 1e6, dd: 100 * dd }
+  }
+
+  return { HALF, CANDLES, BEFORE, KEEP, SHELVES, shelf, nameOf, pour, stepOf, area, profile, rough, at, stepFor, weeks, weekOf, weekMean, pack, unpack, traits }
 })()

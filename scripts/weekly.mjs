@@ -43,7 +43,8 @@ const scan = async () => {
   if (opt.dry) return say(`\n試跑完成，沒有寫入任何檔案。標普 500 有 ${s.n} 檔，全部美股名單 ${s.wide} 檔，領先股 ${s.stocks.length} 檔，SPY ${s.tick.SPY.c}。\n${lost}`)
   const before = D.tryLoad(D.scanPath(week))
   if (before && !opt.force && before.asof === s.asof && (before.missing?.length ?? 0) < s.missing.length) stop(`這次有來源取不到（${s.missing.join('；')}），而 ${week} 之前已有較完整的掃描，所以保留舊檔。要覆寫就加 --force`)
-  D.saveScan(week, s); D.saveDays(g.charts); D.saveCharts(week, B.chartWeek(ctx, week, s, hours, D.loadDays())); D.saveStocks(week, B.stockWeek(ctx, week, s, g.hold)); D.saveNames(ctx.info)
+  D.saveScan(week, s); D.saveDays(g.charts); D.saveCharts(week, B.chartWeek(ctx, week, s, hours, D.loadDays())); const st = B.stockWeek(ctx, week, s, g.hold); D.saveStocks(week, st); D.saveNames(ctx.info)
+  if (!known || week >= known.w.at(-1)) D.savePrices(B.priceBook(ctx, t, new Set([...st.rows.map((r) => r[0]), ...s.etfs.map((e) => e.s), ...Object.keys(s.tick)]))) // an older week needs nothing newer than what is there
   // long-run series: prices, rates and ratios over ten years again; the market's own numbers only for the last few weeks, and the older ones stay as they were written
   const old = known && known.w.at(-1) > week ? null : known, from = known ? addDays(known.w.at(-1), -28) : '', all = ctx.decade.filter((f) => f <= week && f >= (known?.w[0] ?? '')), inner = new Set(ctx.ends.filter(([f], i) => i >= 52 && f >= from && f <= week).map((e) => e[0]))
   if (!known || old) {

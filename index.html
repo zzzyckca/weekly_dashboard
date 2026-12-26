@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <title>美股週報</title>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="assets/fonts.css?v=d06673dd">
-<link rel="stylesheet" href="assets/app.css?v=d06673dd">
+<link rel="stylesheet" href="assets/fonts.css?v=a8c71b7f">
+<link rel="stylesheet" href="assets/app.css?v=a8c71b7f">
 <script>try { const u = JSON.parse(localStorage.getItem('weekly-ui')), h = document.documentElement; if (u?.theme) h.dataset.theme = u.theme; if (u?.lang === 'en') h.lang = 'en' } catch { /* follow the system, in Chinese */ }</script>
 </head>
 <body>
@@ -20,7 +20,7 @@
     <button id="theme" type="button" aria-label="切換深色或淺色" data-l><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 2a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
   </div>
   <div id="ribbon"></div>
-  <p class="key"><span data-t>每格一週，可以點。顏色是站上 50 日線的成分股比例</span><span class="ramp"><b data-t>少</b><i style="--p:0"></i><i style="--p:25"></i><i style="--p:50"></i><i style="--p:75"></i><i style="--p:100"></i><b data-t>多</b></span><span data-t>白線是 SPY</span></p>
+  <p class="key"><span data-t>每格一週，可以點。顏色是站上 50 日線的成分股比例</span><span class="ramp"><b data-t>少</b><i style="--p:0"></i><i style="--p:25"></i><i style="--p:50"></i><i style="--p:75"></i><i style="--p:100"></i><b data-t>多</b></span><span data-t>線是 SPY</span></p>
 </div></header>
 <nav aria-label="分頁" data-l><div id="tabs" class="wrap"></div></nav>
 <main id="page" class="wrap"></main>
@@ -35,7 +35,7 @@
       <dt data-t>市寬推力</dt><dd data-t>上漲股票比例的 10 日 EMA，在十日內由 40% 以下升到 61.5%。</dd>
       <dt data-t>輪動圖</dt><dd data-t>ETF 週線收市除以 SPY，取 3 週 EMA，再除以它自己的 10 週平均，乘 100，就是相對強度。直軸是相對強度除以上一週的相對強度，再乘 100。</dd>
       <dt data-t>成交量分布</dt><dd data-t>SPY 和 QQQ 在每個價位成交多少，只計正常交易時段。POC 是成交最多的價位。價值區從 POC 向上下擴大，直到包括七成成交，上緣是 VAH，下緣是 VAL。2026 年 10 月起用五分鐘線計，2024 年 2 月起用小時線，更早的用每天的高低價和成交量估算。範圍超過 40 天，每格 1 美元；短一點的，每格 0.5 美元。四週和一週一定要有五分鐘線，所以較早的週沒有這兩項。</dd>
-      <dt data-t>持倉和領先股的走勢圖</dt><dd data-t>最近六個月的日線。成交量分布由小時線算出，每檔最多分成 60 格，所以比 SPY 和 QQQ 粗。幾個價位成交差不多時，POC 可能和其他軟體不同。沒有小時線的日子，用當天的高低價和成交量估算。</dd>
+      <dt data-t>股票和 ETF 的走勢圖</dt><dd data-t>最近六個月的日線。持倉和領先股的成交量分布由小時線算出，每檔最多分成 60 格，所以比 SPY 和 QQQ 粗。其他股票和 ETF 用每天的高低價和成交量估算，圖上會註明；和小時線算出的比，大約八成相差不超過一格。幾個價位成交差不多時，POC 可能和其他軟體不同。</dd>
       <dt data-t>30 週線</dt><dd data-t>最近 30 個星期收市價的平均，和週線圖上的一樣。指著某一天，顯示的是那個星期的數值。</dd>
       <dt data-t>來源</dt><dd data-t>美股日線、ETF、期貨：Yahoo Finance。股票名單、市值、行業、那斯達克 100 成分股：Nasdaq。標普 500 成分股、板塊 ETF 的持股和比重：State Street，只公布最新一份，所以 2026/12/25 之前的週沒有比重。營收：美國證監會（SEC）。利率與信用利差：美國財政部、FRED。Put/Call：Cboe。都是免費公開數據，偶爾會遲到或出錯。</dd>
     </dl>
@@ -44,12 +44,12 @@
 </footer>
 <dialog id="card"></dialog>
 <div id="tip" role="tooltip" hidden></div>
-<script src="assets/core.js?v=d06673dd"></script>
-<script src="assets/volume.js?v=d06673dd"></script>
-<script src="data/index.js?v=d06673dd"></script>
-<script src="data/series.js?v=d06673dd"></script>
-<script src="assets/charts.js?v=d06673dd"></script>
-<script src="assets/tabs.js?v=d06673dd"></script>
-<script src="assets/app.js?v=d06673dd"></script>
+<script src="assets/core.js?v=a8c71b7f"></script>
+<script src="assets/volume.js?v=a8c71b7f"></script>
+<script src="data/index.js?v=a8c71b7f"></script>
+<script src="data/series.js?v=a8c71b7f"></script>
+<script src="assets/charts.js?v=a8c71b7f"></script>
+<script src="assets/tabs.js?v=a8c71b7f"></script>
+<script src="assets/app.js?v=a8c71b7f"></script>
 </body>
 </html>
