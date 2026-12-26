@@ -37,6 +37,8 @@ export const tryLoad = (p) => (fs.existsSync(p) ? load(p).data : null)
 export const scanPath = (w) => path.join(WEEKS, `${w}.scan.js`)
 export const reportPath = (w) => path.join(WEEKS, `${w}.report.js`)
 export const stocksPath = (w) => path.join(WEEKS, `${w}.stocks.js`)
+export const chartsPath = (w) => path.join(WEEKS, `${w}.charts.js`)
+export const saveCharts = (w, d) => write(chartsPath(w), `WEEKLY.charts("${w}", ${lines(d, 2)});\n`)
 export const saveScan = (w, d) => write(scanPath(w), `WEEKLY.scan("${w}", ${lines(d, 2)});\n`)
 export const saveEnglish = (w, d) => write(path.join(WEEKS, `${w}.report.en.js`), `WEEKLY.english("${w}", ${JSON.stringify(d, null, 1)});\n`)
 export const saveReport = (w, d) => write(reportPath(w), `WEEKLY.report("${w}", ${JSON.stringify(d, null, 1)});\n`)
@@ -89,7 +91,7 @@ const PHASE = { success: 0, warning: 1, danger: 2 }
 export const buildIndex = () => {
   const old = loadIndex() ?? {}, names = old.bubbleItems ?? [], weeks = []
   for (const w of weekList()) {
-    const got = tryLoad(reportPath(w)), r = got && (got.changeNote || got.metrics?.indices) ? got : null, s = tryLoad(scanPath(w)), o = { w, report: r ? 1 : 0, scan: s ? 1 : 0, ...(fs.existsSync(stocksPath(w)) ? { stocks: 1 } : {}) } // a blank draft does not count
+    const got = tryLoad(reportPath(w)), r = got && (got.changeNote || got.metrics?.indices) ? got : null, s = tryLoad(scanPath(w)), o = { w, report: r ? 1 : 0, scan: s ? 1 : 0, ...(fs.existsSync(stocksPath(w)) ? { stocks: 1 } : {}), ...(fs.existsSync(chartsPath(w)) ? { charts: 1 } : {}) } // a blank draft does not count
     if (r) {
       const items = r.bubble?.items ?? []; for (const x of items) { const k = x.metric.replace(/\s/g, ''); if (!names.some((n) => n.replace(/\s/g, '') === k)) names.push(x.metric) }
       const ph = [null, null, null]; for (const p of r.macro?.phases ?? []) { const k = Object.keys(PHASE).find((q) => p.color?.includes(q)); if (k) ph[PHASE[k]] = p.pct }

@@ -69,6 +69,22 @@ export const dayRows = (px, { hours, fives } = {}, last) => {
   return px.d.map((d, i) => { const f = whole(i, fives), h = f ? null : whole(i, hours); return [d, r2(px.o[i]), r2(px.h[i]), r2(px.l[i]), r2(px.c[i]), ...(f ? ['f', ...C.dayVolume(f)] : h ? ['h', ...C.dayVolume(h)] : ['d', Math.round((px.v[i] || 0) / 1e4)])] }).filter((r) => r[0] <= last)
 }
 
+/** The stocks whose charts a week's page shows: its leaders, and every holding or watched one. Name on the page -> name at Yahoo. */
+export const charted = (ctx, scan) => new Map([...ctx.watch.filter((x) => scan.tick[x.t]).map((x) => [x.t, x.y ?? x.t]), ...scan.stocks.map((r) => [r.s, r.s])])
+/**
+ * Their charts, for data/weeks/*.charts.js: {d: sessions, s: {name: {c, b, no, p}}}; c, b and no are the days (Volume.pack), p is the volume profile of the candles (stockProfile).
+ * hours: Map name at Yahoo -> its hourly bars. rows: SPY and QQQ as data/days.js has them, so that both pages show the same.
+ */
+export const chartWeek = (ctx, friday, scan, hours, rows) => {
+  const { ix, ends } = ctx, t = ends.find((e) => e[0] === friday)[1], from = Math.max(0, t + 1 - Volume.CANDLES - Volume.BEFORE), d = ix.slice(from, t + 1), s = {}
+  for (const [k, y] of charted(ctx, scan)) {
+    const own = rows[k]?.filter((r) => r[0] >= d[0] && r[0] <= ix[t]); if (own?.length === d.length) { const l = own.slice(-Volume.CANDLES), p = Volume.at(l, Volume.stepFor(l.length)), top = Math.max(...p.v); s[k] = { ...Volume.pack(own, d), p: [Math.round(p.lo / p.step), p.step, ...Volume.area(p.v), ...p.v.map((x) => Math.round((99 * x) / top))] }; continue }
+    const x = aligned(ctx, y); if (!x) continue; const l = []; for (let i = from; i <= t; i++) if (x.c[i] === x.c[i]) l.push([ix[i], r2(x.o[i]), r2(x.h[i]), r2(x.l[i]), r2(x.c[i]), x.h[i], x.l[i], x.v[i]])
+    if (l.length < 5) continue; const p = C.stockProfile(l.slice(-Volume.CANDLES).map((r) => [r[0], r[5], r[6], r[7]]), hours.get(y)); s[k] = { ...Volume.pack(l, d), ...(p ? { p } : {}) }
+  }
+  return { d, s }
+}
+
 // ---- one week ------------------------------------------------------------------------------------------------
 
 export const scanWeek = (ctx, friday, { hy, ig, yields, late = [] } = {}) => {
@@ -77,7 +93,7 @@ export const scanWeek = (ctx, friday, { hy, ig, yields, late = [] } = {}) => {
   const days = ix.slice(w1 + 1, t + 1), tick = {}
   for (const s of [...new Set([...INDEX, ...C.SECTORS.map((x) => x[2]), ...watch.map((x) => x.t)])]) {
     const y = watch.find((x) => x.t === s)?.y, x = aligned(ctx, y ?? s); if (!x) continue
-    const wantCandles = watch.some((q) => q.t === s) || s === 'SPY', k = C.ticker(x, ix, t, we, { candles: wantCandles ? 52 : 1 }); if (!k) continue
+    const k = C.ticker(x, ix, t, we); if (!k) continue
     const p = (() => { let q = w1; while (q > 0 && !(x.c[q] === x.c[q])) q--; return ix[q] })(); if (p !== ix[w1]) k.from = p // no price on last week's final day
     const st = (legs) => r1(C.strength(x.a, t, legs)); k.a = st(C.LEGS.a); k.b = st(C.LEGS.b); tick[s] = k
   }

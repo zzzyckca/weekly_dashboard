@@ -16,6 +16,7 @@ export const brief = (w) => {
   if (T.QQQ) p(`QQQ 週高 ${T.QQQ.h}、週低 ${T.QQQ.l}；20日線 ${T.QQQ.ma20}、50日線 ${T.QQQ.ma50}、100日線 ${T.QQQ.ma100}、200日線 ${T.QQQ.ma200}`)
   for (const [x, all] of Object.entries(D.loadDays())) {
     const l = all.filter((r) => r[0] <= s.asof), { w4, w1, w0 } = Volume.weeks(l, w), side = ([a, , b]) => (T[x].c > b ? '價值區上方' : T[x].c < a ? '價值區下方' : '價值區內')
+    const m = Volume.weekMean(l, 30).week, was = m.findLast((_, i) => Volume.weekOf(l[i]) < Volume.weekOf(l.at(-1))); if (m.at(-1)) p(`${x} 30週線 ${m.at(-1).toFixed(2)}（上週 ${was ? was.toFixed(2) : '—'}），收市在它${T[x].c >= m.at(-1) ? '之上' : '之下'}`)
     p(`${x} 成交量分布，VAL／POC／VAH：`, [['六個月', l.slice(-130)], ['四週', w4], ['這一週', w1], ['上一週', w0]].filter((q) => q[1]?.length).map(([n, q]) => { const { va } = Volume.at(q, Volume.stepFor(q.length)); return `${n} ${va.join('／')}（收市在${side(va)}）` }).join('、'))
   }
   p(`[板塊，價格漲跌] `, s.etfs.filter((e) => /spdr/.test(e.g)).sort((a, b) => b.wp - a.wp).map((e) => `${e.s} ${e.n} ${pc(e.wp)}`).join('、'))
@@ -35,8 +36,9 @@ export const brief = (w) => {
   const R = s.read; p(`\n[利率與信用] `, [['10Y', '10年期'], ['2Y', '2年期'], ['30Y', '30年期'], ['REAL10', '10年期實質'], ['HY', '高收益利差'], ['IG', '投資級利差'], ['VIX', 'VIX'], ['VIX3M', 'VIX3M'], ['DXY', '美元指數'], ['BRENT', '布蘭特'], ['BTC', '比特幣']].filter((x) => R[x[0]]).map(([a, n]) => `${n} ${R[a][0]}（上週 ${R[a][1]}、四週前 ${R[a][2]}${R[a][3] !== s.asof ? `，資料到 ${R[a][3].slice(5)}` : ''}）`).join('、'))
   const ser = D.loadSeries(), f = ser?.fed?.find((x) => x.w === w), f1 = ser?.fed?.find((x) => x.w === prev); if (f) p(`[Fed 會議機率，用聯邦基金期貨計，現時 ${f.lo}-${f.lo + 25}] `, f.m.slice(0, 4).map(([d, o]) => `${d}：${Object.entries(o).map(([a, b]) => `${a}-${+a + 25} ${b}%`).join('、')}`).join('；'), f1 ? `；上週 ${f1.m[0][0]}：${Object.entries(f1.m[0][1]).map(([a, b]) => `${a}-${+a + 25} ${b}%`).join('、')}` : '')
   if (ser?.pc) { const a = ser.pc.e.slice(-10), b = ser.pc.t.slice(-10), m = (x) => (x.reduce((q, y) => q + y, 0) / x.length).toFixed(2); p(`[Put/Call] ${ser.pc.d.at(-1)}：個股 ${ser.pc.e.at(-1)}（10日平均 ${m(a)}）、全部 ${ser.pc.t.at(-1)}（10日平均 ${m(b)}）`) }
-  const watch = D.loadWatch().tickers; p(`\n[觀察名單] 代號 收市 本週 四週 | 週高 週低 | 50日線 200日線 | 離52週高 | 強弱短/中`)
-  for (const x of watch) { const t = T[x.t]; p(`${x.holding ? '持' : '看'} ${x.t} `, t ? `${t.c} ${pc(t.w)}${t.from ? `（由 ${t.from} 起計）` : ''} ${pc(t.w4)} | ${t.h} ${t.l} | ${t.ma50 ?? '—'} ${t.ma200 ?? '—'} | ${pc(t.off, 1)} | ${t.a ?? '—'}/${t.b ?? '—'} | 每日收市 ${t.dc.map((v) => v ?? '—').join(' ')}` : '這次取不到價') }
+  const watch = D.loadWatch().tickers; p(`\n[觀察名單] 代號 收市 本週 四週 | 週高 週低 | 50日線 30週線 200日線 | 六個月成交量分布 VAL／POC／VAH | 離52週高 | 強弱短/中`)
+  const ch = D.tryLoad(D.chartsPath(w)), drawn = (t) => { const e = ch?.s[t]; return e ? [Volume.weekMean(Volume.unpack(e, ch.d), 30).week.at(-1)?.toFixed(2), e.p && Volume.profile(e.p[0], e.p[1], e.p.slice(5), e.p.slice(2, 5)).va.join('／')] : [] } // what the holdings page draws
+  for (const x of watch) { const t = T[x.t]; p(`${x.holding ? '持' : '看'} ${x.t} `, t ? `${t.c} ${pc(t.w)}${t.from ? `（由 ${t.from} 起計）` : ''} ${pc(t.w4)} | ${t.h} ${t.l} | ${t.ma50 ?? '—'} ${drawn(x.t)[0] ?? '—'} ${t.ma200 ?? '—'} | ${drawn(x.t)[1] ?? '—'} | ${pc(t.off, 1)} | ${t.a ?? '—'}/${t.b ?? '—'} | 每日收市 ${t.dc.map((v) => v ?? '—').join(' ')}` : '這次取不到價') }
   if (old) {
     p(`\n[上週（${prev}）寫下的條件，用本週收市價核對]`)
     const sc = old.tradingPlan?.scenarios?.find((x) => x.active); if (sc) p(`當時最可能的情境：${sc.title}（${sc.prob}%）`)

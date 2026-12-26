@@ -31,7 +31,8 @@ node scripts/weekly.mjs scan
 約需一分鐘。它會自己判斷是哪一週，下載數據，寫好檔案，再把所有重點印出來。**印出來的這一份就是你的數字來源**，之後要再看就跑 `node scripts/weekly.mjs brief`。
 
 - 最後一段是上週寫下的停損、加碼和觸發條件，有沒有成立，程式已經核對好。
-- 有 SPY 和 QQQ 的成交量分布（VAL、POC、VAH）。圖上會自動畫出來，不用寫進 `levels` 和 `levelsQQQ`；寫情境和觸發條件時可以引用。
+- 有 SPY 和 QQQ 的 30 週線和成交量分布（VAL、POC、VAH）。圖上會自動畫出來，不用寫進 `levels` 和 `levelsQQQ`；寫情境和觸發條件時可以引用。
+- 觀察名單每一檔都有 30 週線和六個月的 VAL、POC、VAH，和持倉頁的圖一樣。寫持倉的失效線和加碼線時可以參考。
 - 印出「標普 500 成分股：加入…；移出…」：指數換了成分股，在週報裡提一句。
 - 印出「SEC 要求留一個聯絡電郵」：提醒使用者照 README 設定 `SEC_CONTACT`。不要替他選電郵，也不要寫進任何檔案。
 - 印出「注意，這次取不到」：照樣繼續，但在相關段落說明缺了什麼，不要用猜的補上。
@@ -166,7 +167,7 @@ node scripts/weekly.mjs english
 
 - 寫給看美股的人看的自然英文，短句，不要逐字直譯。意思、數字、日期要和中文完全一樣，不要加新內容。
 - 億、兆換成 billion、trillion（92.8 億 是 9.28 billion），萬換成 thousand 或直接寫數字。升息一碼是 a 25 bp hike。
-- 固定用詞：曝險 stock exposure；失效線 stop；加碼線 add line；成分股 members；市寬 breadth；領先股 leaders；站上 50 日線的比例 the share above the 50-day average；殖利率 yield；高收益債利差 the high-yield spread；超跌 washed out；費半 the SOX index；最可能情境 the most likely path。
+- 固定用詞：曝險 stock exposure；失效線 stop；加碼線 add line；成分股 members；市寬 breadth；領先股 leaders；站上 50 日線的比例 the share above the 50-day average；30 週線 the 30-week average；殖利率 yield；高收益債利差 the high-yield spread；超跌 washed out；費半 the SOX index；最可能情境 the most likely path。
 - 情境的標題不用寫「Scenario 1」。
 - 中文之後有改，英文相應的那一段也要改。
 - 加了新的 ETF、觀察名單或主題，`check` 會提醒哪個名稱沒有英文，補在 `assets/en.js` 的 `names`（主題補在 `scripts/config.json` 的 `themeEnglish`）。

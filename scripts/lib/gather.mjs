@@ -23,7 +23,7 @@ export const gather = async ({ say, week, day, putCallFrom, known }) => {
   // Nasdaq, State Street and the SEC only say how things stand today: right for the week that just ended, not for an older one
   const days = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5, fresh = days(new Date().toISOString().slice(0, 10), day) < 8
 
-  say('1/5 股票名單（Nasdaq）、標普 500 成分股（State Street）')
+  say('1/6 股票名單（Nasdaq）、標普 500 成分股（State Street）')
   const all = await X.listed(), ndx = fresh ? await X.nasdaq100() : null, got = fresh ? await X.holdings(SECTORS.map((s) => s[2])) : null, hold = got && days(got.d, day) < 8 ? got : null, members = saved.members.map((r) => [...r]), monday = addDays(week, -4)
   if (!all) missing.push('Nasdaq 股票名單（沿用上次）')
   const change = (index, now, title, source) => {
@@ -34,7 +34,7 @@ export const gather = async ({ say, week, day, putCallFrom, known }) => {
   const inside = new Set(members.filter((r) => !r[3] || r[3] > addDays(day, -400)).map((r) => r[0])), asked = (all ?? saved.stocks).filter((r) => (r.stock && r.cap >= WORTH) || inside.has(r.s))
   say(`    ${asked.length} 檔${lap()}`)
 
-  say('2/5 股票日線（Yahoo）')
+  say('2/6 股票日線（Yahoo）')
   const lost = [], bars = await X.yahoo(['SPY', ...asked.map((r) => r.s), ...inside], { lost })
   if (!bars.has('SPY') || lost.length > asked.length * 0.03) throw new Error(`Yahoo 有 ${lost.length} 檔股票沒有回應。檢查網路，過一會再跑一次`)
   if (lost.length) missing.push(`Yahoo 股票日線：${lost.length > 12 ? `${lost.length} 檔` : lost.join('、')}`)
@@ -42,7 +42,7 @@ export const gather = async ({ say, week, day, putCallFrom, known }) => {
   const list = asked.filter((r) => r.liquid || inside.has(r.s)), keep = new Set(['SPY', ...inside, ...list.map((r) => r.s)]); for (const k of bars.keys()) if (!keep.has(k)) bars.delete(k)
   say(`    ${bars.size} 檔，到 ${bars.get('SPY').d.at(-1)}${lap()}`)
 
-  say('3/5 ETF、持倉、期貨（Yahoo）')
+  say('3/6 ETF、持倉、期貨（Yahoo）')
   const fed = Array.from({ length: 14 }, (_, k) => B.zq(addMonths(day.slice(0, 7), k))), need = [...etfList.map((e) => e.y ?? e.s), ...watch.map((w) => w.y ?? w.t), ...B.INDEX, ...B.EXTRA].filter((s) => !bars.has(s))
   const etf = await X.yahoo([...need, ...fed]), long = await X.yahoo(B.LONG, { range: '10y', size: 4 })
   const none = [...new Set(need)].filter((s) => !etf.has(s)); if (none.length) missing.push(none.length > 12 ? `Yahoo ${none.length} 檔 ETF` : `Yahoo：${none.join('、')}`); if (!fed.some((s) => etf.has(s))) missing.push('聯邦基金期貨')
@@ -54,12 +54,12 @@ export const gather = async ({ say, week, day, putCallFrom, known }) => {
   }
   say(`    ${etf.size + long.size} 檔${lap()}`)
 
-  say('4/5 利率、信用利差、Fed 資產負債表（FRED、美國財政部）')
+  say('4/6 利率、信用利差、Fed 資產負債表（FRED、美國財政部）')
   const year = day.slice(0, 4), fred = await X.fred(Object.values(B.FRED), `${+year - 10}-01-01`), nominal = await X.treasury(year), real = await X.treasury(year, true)
   const no = Object.entries(B.FRED).filter(([, id]) => !fred.has(id)).map((e) => e[1]); if (no.length) missing.push(`FRED：${no.join('、')}`); if (!nominal) missing.push('財政部殖利率（改用 FRED，會慢一天）')
   say(`    ${fred.size} 條${lap()}`)
 
-  say('5/5 Put/Call 比率（Cboe）、營收（SEC）')
+  say('5/6 Put/Call 比率（Cboe）、營收（SEC）')
   const have = new Set(known?.pc?.d ?? []), pc = await X.putCall(sessions(putCallFrom, day, cfg.closed).filter((d) => !have.has(d))); if (!pc.length && !have.has(day)) missing.push('Cboe Put/Call')
   const filed = fresh ? await X.revenue(day) : null, revenue = filed ?? revenueBefore(week); if (fresh && !filed) { missing.push('營收（SEC，沿用上次）'); if (!X.contact()) say('    SEC 要求留一個聯絡電郵，還沒設定。做法寫在 README 的「營收要設定一個電郵」') }
   say(`    完成${lap()}`)

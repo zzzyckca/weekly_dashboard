@@ -1,13 +1,13 @@
 // Shared by every page: the data files call WEEKLY.*, everything else hangs off App.
 window.WEEKLY = {
-  weeks: {}, // week -> {scan, report, english, stocks}
+  weeks: {}, // week -> {scan, report, english, stocks, charts}
   index(d) { this.toc = d }, series(d) { this.long = d },
   scan(w, d) { (this.weeks[w] ??= {}).scan = d }, report(w, d) { (this.weeks[w] ??= {}).report = d },
-  stocks(w, d) { (this.weeks[w] ??= {}).stocks = d }, names(d) { this.company = d },
+  stocks(w, d) { (this.weeks[w] ??= {}).stocks = d }, charts(w, d) { (this.weeks[w] ??= {}).charts = d }, names(d) { this.company = d },
   english(w, d) { (this.weeks[w] ??= {}).english = d }, words(d) { this.en = d }, days(d) { this.daily = d },
 }
 window.App = (() => {
-  const A = { tabs: {}, live: {}, inner: {}, lang: 'zh' }
+  const A = { tabs: {}, live: {}, inner: {}, order: {}, lang: 'zh' }
 
   // ---- language: the pages are written in Chinese. assets/en.js has the English for every text, keyed by the Chinese.
   const en = () => A.lang === 'en'
@@ -94,15 +94,16 @@ window.App = (() => {
   }
 
   /** cols: {t: heading, f: row => html, v: row => sort value, c: class, tip}. A column without v cannot be sorted by.
-   *  inner: {key: row => name, body: row => html, tip: row => text} makes every row open to show what is behind it. */
-  A.table = ({ id, cols, rows, sort, dir = -1, limit = 0, cls = '', live, unit = $t('檔'), mark, inner }) => {
+   *  inner: {key: row => name, body: row => html, tip: row => text} makes every row open to show what is behind it.
+   *  card: row => symbol makes every row open that stock up close (App.card); A.order keeps them in the order on screen. */
+  A.table = ({ id, cols, rows, sort, dir = -1, limit = 0, cls = '', live, unit = $t('檔'), mark, inner, card }) => {
     if (inner) A.inner[id] = (key) => { const r = rows.find((q) => inner.key(q) === key); return r ? under(cols.length, inner.body(r)) : '' }
     const line = (r) => {
-      const k = inner && `${id}|${inner.key(r)}`, on = !!k && opened.has(k), c = [mark?.(r) && 'now', k && 'has', on && 'open'].filter(Boolean).join(' '), cell = (q, i) => (k && !i ? `<button type="button" class="op" data-open="${A.esc(k)}" aria-expanded="${on}" data-tip="${A.esc(inner.tip(r))}">${q.f(r)}</button>` : q.f(r))
+      const k = inner && `${id}|${inner.key(r)}`, on = !!k && opened.has(k), c = [mark?.(r) && 'now', (k || card) && 'has', on && 'open'].filter(Boolean).join(' '), cell = (q, i) => (card && !i ? `<button type="button" class="op see" data-card="${A.esc(card(r))}" data-of="${id}">${q.f(r)}</button>` : k && !i ? `<button type="button" class="op" data-open="${A.esc(k)}" aria-expanded="${on}" data-tip="${A.esc(inner.tip(r))}">${q.f(r)}</button>` : q.f(r))
       return `<tr${c ? ` class="${c}"` : ''}>${cols.map((q, i) => `<td class="${q.c ?? ''}">${cell(q, i)}</td>`).join('')}</tr>${on ? A.inner[id](inner.key(r)) : ''}`
     }
     const [k, way] = A.ui(`sort-${id}`, [sort, dir]), col = cols[k], by = col?.v
-    const list = by ? [...rows].sort((a, b) => { const x = by(a), y = by(b); return nil(x) ? 1 : nil(y) ? -1 : (x < y ? -1 : x > y ? 1 : 0) * way }) : rows, show = limit ? Math.max(limit, A.ui(`more-${id}`, 0)) : list.length
+    const list = by ? [...rows].sort((a, b) => { const x = by(a), y = by(b); return nil(x) ? 1 : nil(y) ? -1 : (x < y ? -1 : x > y ? 1 : 0) * way }) : rows, show = limit ? Math.max(limit, A.ui(`more-${id}`, 0)) : list.length; if (card) A.order[id] = list.map(card)
     const head = cols.map((c, i) => `<th class="${c.c ?? ''}"${c.tip ? ` data-tip="${A.esc(c.tip)}"` : ''}${by && i === k ? ` aria-sort="${way < 0 ? 'descending' : 'ascending'}"` : ''}>${c.v ? `<button type="button" data-sort="${id}" data-i="${i}" data-dir="${i === k ? -way : c.up ? 1 : -1}" data-live-of="${live ?? ''}">${c.t}</button>` : c.t}</th>`).join('')
     return `<div class="tw${inner ? ' box' : ''}"><table class="${cls}"><thead><tr>${head}</tr></thead><tbody>${list.slice(0, show).map(line).join('')}</tbody></table></div>${list.length > show ? `<button type="button" class="more" data-more="${id}" data-n="${show + 50}" data-live-of="${live ?? ''}">${$t('再顯示 {0} {1}（共 {2}）', Math.min(50, list.length - show), unit, list.length)}</button>` : ''}`
   }

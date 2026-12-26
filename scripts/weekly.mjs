@@ -12,7 +12,7 @@ import * as B from './lib/build.mjs'
 import * as D from './lib/store.mjs'
 import { addDays, fridayOf, sessions } from './lib/calc.mjs'
 import { gather, lastWeek } from './lib/gather.mjs'
-import { refused } from './lib/sources.mjs'
+import { hourly, refused } from './lib/sources.mjs'
 import { brief } from './lib/brief.mjs'
 import { checkReport } from './lib/check.mjs'
 import { draft } from './lib/draft.mjs'
@@ -35,11 +35,15 @@ const scan = async () => {
   const thin = Math.min(...ctx.mk.D.count.slice(t - 60, t + 1)); if (thin < 485) stop(`標普 500 成分股只有 ${thin} 檔有價，數據不完整，晚一點再跑`)
 
   const s = B.scanWeek(ctx, week, { ...g.scanSrc, late: [] }); s.missing = g.missing; s.built = new Date().toISOString()
+  // which stocks lead is only known now, so what they traded inside each day comes last
+  const ask = [...new Set([...B.charted(ctx, s)].filter(([k]) => !g.charts[k]).map((e) => e[1]))], t0 = Date.now(); say('6/6 領先股、持倉的小時線（Yahoo）')
+  const hours = await hourly(ask, ctx.ix[Math.max(0, t + 1 - Volume.CANDLES)], last), none = ask.filter((q) => !hours.has(q)); if (none.length) g.missing.push(`Yahoo 小時線：${none.length > 12 ? `${none.length} 檔` : none.join('、')}（成交量分布改用日線估算）`)
+  say(`    ${hours.size} 檔 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`)
   const lost = g.missing.length ? `取不到：${g.missing.join('；')}${refused.size ? `。網站回應：${[...refused].map(([h, n]) => `${h} ${n || '沒有回應'}`).join('、')}` : ''}` : '所有來源都取到。'
   if (opt.dry) return say(`\n試跑完成，沒有寫入任何檔案。標普 500 有 ${s.n} 檔，全部美股名單 ${s.wide} 檔，領先股 ${s.stocks.length} 檔，SPY ${s.tick.SPY.c}。\n${lost}`)
   const before = D.tryLoad(D.scanPath(week))
   if (before && !opt.force && before.asof === s.asof && (before.missing?.length ?? 0) < s.missing.length) stop(`這次有來源取不到（${s.missing.join('；')}），而 ${week} 之前已有較完整的掃描，所以保留舊檔。要覆寫就加 --force`)
-  D.saveScan(week, s); D.saveDays(g.charts); D.saveStocks(week, B.stockWeek(ctx, week, s, g.hold)); D.saveNames(ctx.info)
+  D.saveScan(week, s); D.saveDays(g.charts); D.saveCharts(week, B.chartWeek(ctx, week, s, hours, D.loadDays())); D.saveStocks(week, B.stockWeek(ctx, week, s, g.hold)); D.saveNames(ctx.info)
   // long-run series: prices, rates and ratios over ten years again; the market's own numbers only for the last few weeks, and the older ones stay as they were written
   const old = known && known.w.at(-1) > week ? null : known, from = known ? addDays(known.w.at(-1), -28) : '', all = ctx.decade.filter((f) => f <= week && f >= (known?.w[0] ?? '')), inner = new Set(ctx.ends.filter(([f], i) => i >= 52 && f >= from && f <= week).map((e) => e[0]))
   if (!known || old) {

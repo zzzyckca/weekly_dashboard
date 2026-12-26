@@ -149,6 +149,12 @@ export const readIntraday = (t, seconds) => {
   })
   return out.size ? out : null
 }
+/** The same for many symbols, hourly and from one day up to another. Map symbol -> (Map day -> bars), without the ones Yahoo does not answer about. */
+export const hourly = async (symbols, from, to) => {
+  const out = new Map(), sec = (d) => Date.parse(d) / 1000
+  await pool(symbols, 6, async (s) => { const m = readIntraday(await text(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?period1=${sec(from)}&period2=${sec(to) + 86400}&interval=60m&includePrePost=false`), SECONDS['60m']); if (m) out.set(s, m) })
+  return out
+}
 /** Map symbol -> bars, for the ones Yahoo answers. The ones it did not answer about are added to `lost`. */
 export const yahoo = async (symbols, { range = '2y', size = 6, lost = [] } = {}) => {
   const out = new Map()

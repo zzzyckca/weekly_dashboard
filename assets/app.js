@@ -7,6 +7,7 @@
   // ---- files: plain script tags, because a page opened from disk may not fetch. V: the version index.html asks for, the same for all
   const V = new URL(document.currentScript.src).search, load = (src) => new Promise((ok) => { const s = document.createElement('script'); s.src = src + V; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.append(s) }), asked = {}, once = (src) => (asked[src] ??= load(src))
   const stocks = (w) => Promise.all([once(`data/weeks/${w}.stocks.js`), once('data/names.js')]).then(() => W.weeks[w]?.stocks) // only the rotation page needs them
+  const charts = (w) => `data/weeks/${w}.charts.js`
   const week = (w) => { const e = W.toc.weeks.find((q) => q.w === w); return !e ? Promise.resolve({}) : Promise.all([e.scan && once(`data/weeks/${w}.scan.js`), e.report && once(`data/weeks/${w}.report.js`), App.lang === 'en' && e.en && once(`data/weeks/${w}.report.en.js`)]).then(() => W.weeks[w] ?? {}) }
   /** A week's report in the language on screen; Chinese when there is no English for it. */
   const report = (q) => (App.lang === 'en' && q.report && q.english ? App.inEnglish(q.report, q.english) : q.report)
@@ -48,8 +49,9 @@
   }
   const route = async () => {
     const mine = ++turn, ws = W.toc.weeks, [a, b] = location.hash.slice(1).split('/'), i = Math.max(0, ws.some((q) => q.w === a) ? ws.findIndex((q) => q.w === a) : ws.length - 1), e = ws[i], pe = ws[i - 1], tab = App.tabs[b] ? b : 'overview'
-    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, tab === 'rotation' && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
-    cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: report(now), PS: old.scan, PR: report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
+    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, tab === 'rotation' && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : tab === 'holdings' && e.charts ? once(charts(e.w)) : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
+    if (tab === 'leaders' && e.charts) once(charts(e.w)) // ready by the time one is clicked
+    cur = { w: e.w, e, pe, tab, K, now, C: now.charts, S: now.scan, R: report(now), PS: old.scan, PR: report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
   }
 
   /** The daily chart over the whole window, and back. App.zoom is the height it gets, or 0. */
@@ -58,15 +60,27 @@
   const fill = () => { const box = $('[data-live="day"]'), h = box && Math.round(innerHeight - box.querySelector('.hang').getBoundingClientRect().top - 12); if (box && h !== App.zoom) { App.zoom = h; box.innerHTML = App.live.day(); Charts.mount(box); Charts.sweep() } }
   addEventListener('resize', () => { if (App.zoom) fill() })
 
+  // ---- a leader up close, and on to the next one in the list it was opened from
+  const card = $('#card'); let row = null
+  const flip = async (i) => {
+    const mine = (row = { ...row, i }), put = () => { cur.C = cur.now.charts; card.innerHTML = App.card(cur, row.list[i], [i + 1, row.list.length]); card.append(tip); Charts.mount(card); Charts.sweep() }
+    hide(); put(); card.scrollTop = 0; if (cur.C || cur.tried || !cur.e.charts) return; await once(charts(cur.w)); cur.tried = true; if (row === mine && card.open) put()
+  }
+  const step = (n) => { const i = row.i + n; if (!n) return card.close(); if (i < 0 || i >= row.list.length) return; flip(i); (card.querySelector(`[data-step="${n}"]:enabled`) ?? card.querySelector('[data-step="0"]')).focus({ preventScroll: true }) }
+  card.addEventListener('close', () => { hide(); document.body.append(tip); card.innerHTML = ''; Charts.sweep() })
+  card.addEventListener('scroll', () => hide()); card.addEventListener('click', (ev) => { if (ev.target === card) card.close() }) // beside it
+
   // ---- clicks
   const again = (el) => { const id = el.dataset.liveOf, box = id && document.querySelector(`[data-live="${id}"]`); if (box) { box.innerHTML = App.live[id](); Charts.mount(box); Charts.sweep() } else draw(true) }
   document.addEventListener('click', async (ev) => {
-    const el = ev.target.closest('button,a,rect.go') ?? (getSelection().isCollapsed ? ev.target.closest('tr.has')?.querySelector('.op') : null); if (!el || el.tagName === 'A') return; const d = el.dataset
+    const el = ev.target.closest('button,a,rect.go') ?? (getSelection().isCollapsed ? ev.target.closest('.has')?.querySelector('.op, [data-card]') : null); if (!el || el.tagName === 'A') return; const d = el.dataset
     if (d.go) location.hash = `${d.go}/${cur.tab}`
     else if (d.w) location.hash = `${d.w}/${cur.tab}`
     else if (d.ui) { App.set(d.ui, d.v); again(el) }
     else if (d.sort) { App.set(`sort-${d.sort}`, [+d.i, +d.dir]); again(el) }
     else if (d.open) { App.toggle(el); hide() }
+    else if (d.card) { const list = App.order[d.of]; card.showModal(); row = { list }; flip(list.indexOf(d.card)) }
+    else if (d.step) step(+d.step)
     else if (d.span) { App.set('span', d.span); App.view.free = false; again(el) }
     else if (d.zoom !== undefined) { zoom(!App.zoom); draw(true); if (!App.zoom) scrollTo(0, back); $('[data-zoom]').focus({ preventScroll: true }) }
     else if (d.rest !== undefined) { el.closest('.in').classList.add('full'); hide() }
@@ -83,7 +97,7 @@
     else if (el.tagName === 'SELECT' && el.dataset.ui) { App.set(el.dataset.ui, el.value); again(el) }
   })
   document.addEventListener('input', (ev) => { const el = ev.target; if (el.type !== 'search') return; App.set(el.dataset.ui, el.value); const at = el.selectionStart; again(el); const n = document.querySelector(`input[data-ui="${el.dataset.ui}"]`); n.focus(); n.setSelectionRange(at, at) })
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && App.zoom) return $('[data-zoom]').click(); if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const b = $(ev.key === 'ArrowLeft' ? '#when button:first-of-type' : ev.key === 'ArrowRight' ? '#when button:last-of-type' : '#none'); if (b && !b.disabled) { ev.preventDefault(); b.click() } })
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && App.zoom) return $('[data-zoom]').click(); if (card.open) { const n = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (n) { ev.preventDefault(); step(n) } return } if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const b = $(ev.key === 'ArrowLeft' ? '#when button:first-of-type' : ev.key === 'ArrowRight' ? '#when button:last-of-type' : '#none'); if (b && !b.disabled) { ev.preventDefault(); b.click() } })
 
   // ---- the daily chart: drag it to the side; zoom with the wheel or two fingers; a double click brings the chosen stretch back.
   // On the page the wheel scrolls, until the chart has been clicked. It is the page's again once the pointer leaves the chart. Ctrl and the wheel always zoom.

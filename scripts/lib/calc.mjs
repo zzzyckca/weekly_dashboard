@@ -342,7 +342,7 @@ export const scanEtfs = ({ list, bars, ix, t, weekEnds, tail = 8 }) => {
 
 const mean = (x, t, n) => { let s = 0; for (let i = t - n + 1; i <= t; i++) { if (!(x[i] === x[i])) return NaN; s += x[i] } return s / n }
 /** Price-based numbers (as quoted, dividends not added back) for the week that ends on day t. */
-export const ticker = (x, ix, t, weekEnds, { candles = 52 } = {}) => {
+export const ticker = (x, ix, t, weekEnds) => {
   let e = t; while (e > 0 && !(x.c[e] === x.c[e])) e-- // the listing may trade on another calendar
   const w = (k) => weekEnds[weekEnds.length - 1 - k], prevClose = (i) => { while (i > 0 && !(x.c[i] === x.c[i])) i--; return x.c[i] }
   const span = (a, b) => { let o = NaN, h = -Infinity, l = Infinity, c = NaN; for (let i = a; i <= b; i++) if (x.c[i] === x.c[i]) { if (!(o === o)) o = x.o[i]; h = Math.max(h, x.h[i]); l = Math.min(l, x.l[i]); c = x.c[i] } return c === c ? [r2(o), r2(h), r2(l), r2(c)] : null }
@@ -351,26 +351,47 @@ export const ticker = (x, ix, t, weekEnds, { candles = 52 } = {}) => {
   if (!real) wk[0] = wk[1] = wk[2] = null
   let hi = -Infinity; for (let i = Math.max(0, t - 251); i <= t; i++) if (x.h[i] > hi) hi = x.h[i]
   const y0 = ix.findIndex((d) => d.slice(0, 4) === ix[t].slice(0, 4)) - 1
-  const closes = [], k = [], from = Math.max(1, weekEnds.length - candles)
-  for (let i = from; i < weekEnds.length; i++) k.push(span(weekEnds[i - 1] + 1, weekEnds[i]))
-  for (let i = 0; i < weekEnds.length; i++) closes.push(prevClose(weekEnds[i]))
-  const wm = (n) => { const m = sma(Float64Array.from(closes), n); return Array.from(m.slice(from), r2) }
   const ch = (b) => r2(pct(x.c[e], prevClose(b)))
-  return { d: ix[e], o: wk[0], h: wk[1], l: wk[2], c: wk[3], w: ch(w(1)), w4: ch(w(4)), w13: weekEnds.length > 13 ? ch(w(13)) : null, ytd: y0 >= 0 ? ch(y0) : null, off: r1(pct(x.c[e], hi)), ma20: r2(mean(x.c, e, 20)), ma50: r2(mean(x.c, e, 50)), ma100: r2(mean(x.c, e, 100)), ma200: r2(mean(x.c, e, 200)), dc: ix.slice(w(1) + 1, t + 1).map((d, i) => r2(x.c[w(1) + 1 + i])), ...(candles > 1 ? { k, m10: wm(10), m40: wm(40) } : { wc: closes.slice(-52).map(r2) }) }
+  return { d: ix[e], o: wk[0], h: wk[1], l: wk[2], c: wk[3], w: ch(w(1)), w4: ch(w(4)), w13: weekEnds.length > 13 ? ch(w(13)) : null, ytd: y0 >= 0 ? ch(y0) : null, off: r1(pct(x.c[e], hi)), ma20: r2(mean(x.c, e, 20)), ma50: r2(mean(x.c, e, 50)), ma100: r2(mean(x.c, e, 100)), ma200: r2(mean(x.c, e, 200)), dc: ix.slice(w(1) + 1, t + 1).map((d, i) => r2(x.c[w(1) + 1 + i])), wc: weekEnds.slice(-52).map((i) => r2(prevClose(i))) }
 }
 
 // ---- volume at price, one day at a time. Adding days up and the value area are in assets/volume.js, which the page uses too ------------------
 
 /** One short bar with several times the volume of both its neighbours is a block or a late report, not trading at that price. It gets their average. */
 const calm = (bars) => { const usual = bars.reduce((s, b) => s + b[2], 0) / bars.length; return bars.map((b, i) => { const p = bars[i - 1], n = bars[i + 1]; return p && n && b[2] > 3 * usual && b[2] > 3 * Math.max(p[2], n[2]) ? [b[0], b[1], (p[2] + n[2]) / 2] : b }) }
-/** [number of the first half dollar, volume in each half dollar from there up, in 10,000 shares]. bars: [[high, low, volume], ...]; a bar's volume is spread evenly between its low and its high. */
-export const dayVolume = (bars, half = Volume.HALF) => {
-  const l = calm(bars), lo = Math.floor(Math.min(...l.map((b) => b[1])) / half), v = new Array(Math.floor(Math.max(...l.map((b) => b[0])) / half) - lo + 1).fill(0)
-  for (const [h, low, n] of l) {
-    const a = low / half - lo, z = h / half - lo; if (z - a < 1e-6) { v[Math.floor(a)] += n; continue }
+/** Number of the first step, and the volume in each step from there up. bars: [[high, low, volume], ...]; a bar's volume is spread evenly between its low and its high. */
+const pour = (bars, step) => {
+  const lo = Math.floor(Math.min(...bars.map((b) => b[1])) / step), v = new Array(Math.floor(Math.max(...bars.map((b) => b[0])) / step) - lo + 1).fill(0)
+  for (const [h, low, n] of bars) {
+    const a = low / step - lo, z = h / step - lo; if (z - a < 1e-6) { v[Math.floor(a)] += n; continue }
     for (let i = Math.floor(a); i < v.length && i < z; i++) v[i] += (n * (Math.min(z, i + 1) - Math.max(a, i))) / (z - a)
   }
-  return [lo, ...v.map((x) => Math.round(x / 1e4))]
+  return [lo, v]
+}
+/** A day of data/days.js: [number of the first half dollar, volume in each half dollar from there up, in 10,000 shares]. */
+export const dayVolume = (bars) => { const [lo, v] = pour(calm(bars), Volume.HALF); return [lo, ...v.map((x) => Math.round(x / 1e4))] }
+
+const median = (x) => { const s = [...x].sort((a, b) => a - b), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : null }
+/** The step for a stock's profile: the smallest of 0.01, 0.02, 0.05, 0.1, 0.2... that cuts its range into 60 steps or fewer. Finer ones would only show how the hours were cut, not where the stock was traded. */
+export const stepOf = (range) => { let k = 0.01; for (;;) { for (const m of [1, 2, 5]) if (range <= 60 * k * m + 1e-9) return Math.round(k * m * 100) / 100; k *= 10 } }
+/**
+ * A day's hourly bars inside the day's own range, or null when they are missing or cover only a part of the day.
+ * After some events (a spin-off, a new ratio of depositary shares) Yahoo restates the hourly prices and not the daily ones; the middle of the day says by how much. Of a few listings it only has a close for the day, and then the hours stand as they are.
+ */
+const wholeHours = (bars, h, l) => {
+  if (!bars?.length) return null; if (h === l) return bars; const a = Math.max(...bars.map((b) => b[0])), z = Math.min(...bars.map((b) => b[1])), m = (h + l) / (a + z), f = Math.abs(m - 1) > 0.03 ? m : 1
+  return (a - z) * f < 0.8 * (h - l) ? null : bars.map(([x, y, n]) => [Math.min(h, x * f), Math.max(l, y * f), n]).filter(([x, y]) => x >= y)
+}
+/**
+ * The volume profile of one stock over a stretch of days, as data/weeks/*.charts.js keeps it: [number of the first step, step, first step of the value area, fullest step, last step, volume in each step...], the fullest step at 99.
+ * days: [[day, high, low, volume], ...]. hours: Map day -> [[high, low, volume], ...]. A day without hourly bars counts as spread evenly from its low to its high.
+ * Hourly volume leaves out the auctions, and Yahoo does not restate it for splits: what the days around usually have to spare, compared with the day's own volume, puts it on one scale.
+ */
+export const stockProfile = (days, hours) => {
+  const got = days.map(([d, h, l]) => wholeHours(hours?.get(d), h, l)), spare = days.map((r, i) => { const s = got[i]?.reduce((q, b) => q + b[2], 0); return s && r[3] ? r[3] / s : null }), usual = (i) => median(spare.slice(Math.max(0, i - 5), i + 6).filter(Boolean)) ?? 1
+  const bars = days.flatMap(([, h, l, v], i) => (got[i]?.length ? calm(got[i]).map(([x, y, n]) => [x, y, n * usual(i)]) : v > 0 ? [[h, l, v]] : [])); if (!bars.length) return null
+  const step = stepOf(Math.max(...days.map((r) => r[1])) - Math.min(...days.map((r) => r[2]))), [lo, v] = pour(bars, step), top = Math.max(...v)
+  return [lo, step, ...Volume.area(v), ...v.map((x) => Math.round((99 * x) / top))]
 }
 
 // ---- Fed funds futures -> meeting odds (the method CME describes for FedWatch) ------------------------
