@@ -134,11 +134,19 @@ export const readYahoo = (t) => {
   })
   return o.d.length ? o : null
 }
-/** One symbol's bars inside the day, regular hours only: Map day -> [[high, low, volume], ...]. Yahoo keeps hourly bars for two years and five-minute bars for 60 days. */
-export const intraday = async (symbol, interval, range) => {
-  const t = await text(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`), out = new Map()
-  let r; try { r = JSON.parse(t).chart.result?.[0] } catch { return null }
-  const q = r?.indicators?.quote?.[0]; r?.timestamp?.forEach((s, i) => { if (q.high[i] == null || q.low[i] == null || !q.volume[i]) return; const d = localDay(s, 'America/New_York'); if (!out.has(d)) out.set(d, []); out.get(d).push([q.high[i], q.low[i], q.volume[i]]) })
+const SECONDS = { '60m': 3600, '5m': 300 }
+/**
+ * One symbol's bars inside the day, regular hours only: Map day -> [[high, low, volume], ...]. Yahoo keeps hourly bars for two years and five-minute bars for 60 days.
+ * Where Yahoo has lost a bar, the next one often carries the volume of the whole day so far. What came before is taken off it again.
+ */
+export const intraday = async (symbol, interval, range) => readIntraday(await text(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}&includePrePost=false`), SECONDS[interval])
+export const readIntraday = (t, seconds) => {
+  const out = new Map(); let r, last = 0, sum = 0; try { r = JSON.parse(t).chart.result?.[0] } catch { return null }
+  const q = r?.indicators?.quote?.[0]; r?.timestamp?.forEach((s, i) => {
+    if (q.high[i] == null || q.low[i] == null || !q.volume[i]) return
+    const d = localDay(s, 'America/New_York'); let v = q.volume[i]; if (!out.has(d)) { out.set(d, []); sum = 0 } else if (s - last > 1.5 * seconds && v > sum) v -= sum
+    out.get(d).push([q.high[i], q.low[i], v]); sum += v; last = s
+  })
   return out.size ? out : null
 }
 /** Map symbol -> bars, for the ones Yahoo answers. The ones it did not answer about are added to `lost`. */

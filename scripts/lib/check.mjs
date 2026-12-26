@@ -33,7 +33,7 @@ export const checkReport = (w) => {
   list(r.tradingPlan?.actions, 'tradingPlan.actions', 3, 6).forEach((x, i) => { need(x, `tradingPlan.actions[${i}]`, ['text', 'type']); long(x.text, 110, `tradingPlan.actions[${i}].text`) })
   const o = r.tradingPlan?.lastWeekOutcome; if (!o) hint('tradingPlan.lastWeekOutcome 沒有填，命中率會少算一週'); else if (typeof o.hit !== 'boolean') bad('tradingPlan.lastWeekOutcome.hit 要是 true 或 false')
 
-  list(r.levels, 'levels', 5, 12).forEach((x, i) => { if (!Number.isFinite(x.p) || !isStr(x.t)) bad(`levels[${i}] 要有 p（價位，數字）和 t（說明）`) })
+  for (const [k, s] of [['levels', 'SPY'], ['levelsQQQ', 'QQQ']]) list(r[k], k, 5, 12).forEach((x, i) => { if (!Number.isFinite(x.p) || !isStr(x.t)) bad(`${k}[${i}] 要有 p（${s} 價位，數字）和 t（說明）`) })
   list(r.calendar, 'calendar', 3, 14).forEach((x, i) => { if (!/^\d{4}-\d\d-\d\d$/.test(x.d ?? '') || !isStr(x.what)) bad(`calendar[${i}] 要有 d（YYYY-MM-DD）和 what`); else if (x.d <= w) hint(`calendar[${i}] 的日期 ${x.d} 已經過去`) })
   list(r.triggers, 'triggers', 4, 8).forEach((x, i) => { if (!['bull', 'bear'].includes(x.side) || !isStr(x.text)) bad(`triggers[${i}] 要有 side（bull 或 bear）和 text`); if (x.m) condition(x, `triggers[${i}]`) })
   for (const k of NOTES) { if (!isStr(r.notes?.[k])) bad(`notes.${k} 沒有填`); else long(r.notes[k], 220, `notes.${k}`) }

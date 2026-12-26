@@ -508,7 +508,12 @@ WEEKLY.report("2026-10-02", {
    "gammaFlip": 756.1,
    "spot": 769.66,
    "spotLabel": "SPY 769.66",
-   "note": "本週Chrome擴充未連線,bullflow無法取數,改用GEX Metrix 10/2 16:44 ET收盤快照。SPY高於Zero Gamma(756.1)約13.5點(前週11.7點),淨GEX約+101.1億美元/1%(前週+91.6億),做市商正Gamma墊較上週更厚,避險行為持續壓抑股市波動——這正是VIX降至15.31而MOVE仍在107的結構性原因。Call Wall與Put Wall同在770且緊貼現價,短線易呈磁吸盤整;756.1為本輪關鍵防線,跌破將轉入負Gamma、波動快速放大。QQQ:Zero Gamma 715.8,Call/Put Wall同在750(現價749.6),淨GEX約+139.8億美元/1%。"
+   "note": "本週Chrome擴充未連線,bullflow無法取數,改用GEX Metrix 10/2 16:44 ET收盤快照。SPY高於Zero Gamma(756.1)約13.5點(前週11.7點),淨GEX約+101.1億美元/1%(前週+91.6億),做市商正Gamma墊較上週更厚,避險行為持續壓抑股市波動——這正是VIX降至15.31而MOVE仍在107的結構性原因。Call Wall與Put Wall同在770且緊貼現價,短線易呈磁吸盤整;756.1為本輪關鍵防線,跌破將轉入負Gamma、波動快速放大。QQQ:Zero Gamma 715.8,Call/Put Wall同在750(現價749.6),淨GEX約+139.8億美元/1%。",
+   "qqq": {
+    "callWall": 750,
+    "putWall": 750,
+    "gammaFlip": 715.8
+   }
   },
   "meta": {
    "indices": {

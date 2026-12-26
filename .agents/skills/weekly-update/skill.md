@@ -31,7 +31,7 @@ node scripts/weekly.mjs scan
 約需一分鐘。它會自己判斷是哪一週，下載數據，寫好檔案，再把所有重點印出來。**印出來的這一份就是你的數字來源**，之後要再看就跑 `node scripts/weekly.mjs brief`。
 
 - 最後一段是上週寫下的停損、加碼和觸發條件，有沒有成立，程式已經核對好。
-- 有 SPY 的成交量分布（VAL、POC、VAH）。圖上會自動畫出來，不用寫進 `levels`；寫情境和觸發條件時可以引用。
+- 有 SPY 和 QQQ 的成交量分布（VAL、POC、VAH）。圖上會自動畫出來，不用寫進 `levels` 和 `levelsQQQ`；寫情境和觸發條件時可以引用。
 - 印出「標普 500 成分股：加入…；移出…」：指數換了成分股，在週報裡提一句。
 - 印出「SEC 要求留一個聯絡電郵」：提醒使用者照 README 設定 `SEC_CONTACT`。不要替他選電郵，也不要寫進任何檔案。
 - 印出「注意，這次取不到」：照樣繼續，但在相關段落說明缺了什麼，不要用猜的補上。
@@ -94,6 +94,7 @@ WEEKLY.report("2026-12-25", {
     "risk": ""                     // 高低波動股、集中度、Put/Call、VIX 結構
   },
   "levels": [{ "p": 750, "t": "Call Wall，不追價" }],          // SPY 價位，5 到 12 個，t 在 12 字以內
+  "levelsQQQ": [{ "p": 688.6, "t": "200 日線，收復再加碼" }],   // QQQ 價位，寫法一樣。和持倉裡 QQQ 的失效線、加碼線要一致
   "calendar": [{ "d": "2026-12-30", "t": "14:00", "what": "FOMC 會議紀要", "why": "", "hot": true }],  // t、why、hot 可省略；hot 是最要緊的幾項
   "triggers": [                    // 4 到 8 個會改變看法的條件，下週由程式核對
     { "side": "bull", "text": "SPY 收盤站上 750", "m": "SPY", "op": ">", "v": 750 },
@@ -119,7 +120,8 @@ WEEKLY.report("2026-12-25", {
   "metrics": {
     "capex": {}, "margin": [], "ipo": [],                      // 有新數字才改
     "meta": { "capex": { "status": "", "highlightNum": "", "highlightLabel": "", "analysis": "" } },
-    "gamma": { "asOf": "", "callWall": 0, "putWall": 0, "gammaFlip": 0, "spot": 0, "note": "" }   // 抓不到就整個不要
+    "gamma": { "asOf": "", "callWall": 0, "putWall": 0, "gammaFlip": 0, "spot": 0, "note": "",
+               "qqq": { "callWall": 0, "putWall": 0, "gammaFlip": 0 } }   // 抓不到就整個不要
   },
   "tradingPlan": {
     "scenarios": [{ "title": "", "prob": 45, "tone": "warn", "active": true, "narrative": "", "action": "" }],  // 偏多 bull、中性 warn、偏空 bear 各一；機率加起來 100；最可能的一個標 active
@@ -172,12 +174,12 @@ node scripts/weekly.mjs english
 ## 7. 推上 GitHub
 
 ```bash
-git add data
+git add data index.html
 git commit -m "data: weekly report <週五日期>"
 git push origin HEAD
 ```
 
-- 只提交 `data`。
+- 只提交 `data` 和 `index.html`。`index.html` 只有檔案後面的版本號 `?v=` 會變，由程式改，讓瀏覽器馬上拿到新數字。
 - 被拒（遠端有新 commit）：`git -c rebase.autoStash=true pull --rebase origin <分支名>` 之後再推一次。再失敗就回報，不要 force push。
 
 ## 8. 回報

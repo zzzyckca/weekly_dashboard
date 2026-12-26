@@ -4,8 +4,8 @@
   const TABS = () => [['overview', $t('總覽')], ['events', $t('事件')], ['market', $t('大市')], ['rotation', $t('輪動')], ['leaders', $t('領先股')], ['macro', $t('宏觀')], ['bubble', $t('泡沫評分')], ['holdings', $t('持倉')], ['plan', $t('下週計劃')], ['history', $t('歷史')]]
   let cur = null, want = '', turn = 0 // want and turn: only the last click counts when files arrive out of order
 
-  // ---- files: plain script tags, because a page opened from disk may not fetch
-  const load = (src) => new Promise((ok) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.append(s) }), asked = {}, once = (src) => (asked[src] ??= load(src))
+  // ---- files: plain script tags, because a page opened from disk may not fetch. V: the version index.html asks for, the same for all
+  const V = new URL(document.currentScript.src).search, load = (src) => new Promise((ok) => { const s = document.createElement('script'); s.src = src + V; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.append(s) }), asked = {}, once = (src) => (asked[src] ??= load(src))
   const stocks = (w) => Promise.all([once(`data/weeks/${w}.stocks.js`), once('data/names.js')]).then(() => W.weeks[w]?.stocks) // only the rotation page needs them
   const week = (w) => { const e = W.toc.weeks.find((q) => q.w === w); return !e ? Promise.resolve({}) : Promise.all([e.scan && once(`data/weeks/${w}.scan.js`), e.report && once(`data/weeks/${w}.report.js`), App.lang === 'en' && e.en && once(`data/weeks/${w}.report.en.js`)]).then(() => W.weeks[w] ?? {}) }
   /** A week's report in the language on screen; Chinese when there is no English for it. */
@@ -52,10 +52,10 @@
     cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: report(now), PS: old.scan, PR: report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
   }
 
-  /** The SPY chart over the whole window, and back. App.zoom is the height it gets, or 0. */
+  /** The daily chart over the whole window, and back. App.zoom is the height it gets, or 0. */
   let back = 0
   const zoom = (on) => { if (on) back = scrollY; App.zoom = on ? innerHeight : 0; document.documentElement.classList.toggle('zoom', on) }
-  const fill = () => { const box = $('[data-live="spy"]'), h = box && Math.round(innerHeight - box.querySelector('.hang').getBoundingClientRect().top - 12); if (box && h !== App.zoom) { App.zoom = h; box.innerHTML = App.live.spy(); Charts.mount(box); Charts.sweep() } }
+  const fill = () => { const box = $('[data-live="day"]'), h = box && Math.round(innerHeight - box.querySelector('.hang').getBoundingClientRect().top - 12); if (box && h !== App.zoom) { App.zoom = h; box.innerHTML = App.live.day(); Charts.mount(box); Charts.sweep() } }
   addEventListener('resize', () => { if (App.zoom) fill() })
 
   // ---- clicks

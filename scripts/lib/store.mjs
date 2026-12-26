@@ -1,5 +1,6 @@
 // Reads and writes the files under data/. They are JSON with one wrapping call, so the page can load them
 // with a plain <script> tag straight from disk, without a server.
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -65,6 +66,13 @@ export const weekList = () => (fs.existsSync(WEEKS) ? [...new Set(fs.readdirSync
 
 /** Chinese industry and theme names -> English, for the page to show side by side. Nasdaq's own wording, minus prefixes and asides. */
 const english = () => Object.fromEntries([...Object.entries(config('industry-names.json')).map(([en, zh]) => [zh, en.replace(/^(Biotechnology|Computer Software): ?|^Services-/, '').replace(/ ?\([^)]*\)/g, '').replace(/:(?=\S)/, ': ').replace('oil Co', 'Oil Co').replace('Resarch', 'Research').replace('RETAIL', 'Retail').replace('peripheral equipment', 'Peripheral Equipment')]), ...Object.entries(config('config.json').themeEnglish ?? {})])
+/** Puts a fingerprint of all code and data behind the addresses in index.html. A browser may hold on to a file for ten minutes after a push; at a new address it fetches the new one at once. */
+const stamp = () => {
+  if (DATA !== path.join(ROOT, 'data')) return // a scratch copy of the data
+  const h = crypto.createHash('sha256'); for (const dir of [path.join(ROOT, 'assets'), DATA, WEEKS]) for (const f of fs.readdirSync(dir).filter((x) => /\.(js|css)$/.test(x)).sort()) h.update(f).update(fs.readFileSync(path.join(dir, f)))
+  const p = path.join(ROOT, 'index.html'), v = h.digest('hex').slice(0, 8), t = fs.readFileSync(p, 'utf8'), n = t.replace(/((?:src|href)="(?:assets|data)\/[\w.-]+\.(?:js|css))(?:\?v=\w+)?"/g, `$1?v=${v}"`); if (n !== t) write(p, n)
+}
+
 const PHASE = { success: 0, warning: 1, danger: 2 }
 /** data/index.js: the list of weeks, each with the few numbers that the front page, the bubble page and the history page compare across weeks. */
 export const buildIndex = () => {
@@ -84,7 +92,7 @@ export const buildIndex = () => {
   }
   for (const o of weeks) if (o.items) while (o.items.length < names.length) o.items.push(null)
   const d = { bubbleItems: names, bubbleTrend: old.bubbleTrend ?? [], watch: loadWatch().tickers, en: english(), weeks }
-  write(path.join(DATA, 'index.js'), `WEEKLY.index(${lines(d, 2)});\n`)
+  write(path.join(DATA, 'index.js'), `WEEKLY.index(${lines(d, 2)});\n`); stamp()
   return d
 }
 

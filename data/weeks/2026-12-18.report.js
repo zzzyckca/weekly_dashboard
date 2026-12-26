@@ -508,7 +508,12 @@ WEEKLY.report("2026-12-18", {
    "gammaFlip": 706.7,
    "spot": 727.2,
    "spotLabel": "SPY 727.20 (12/18)",
-   "note": "Chrome擴充未連線,沿用GEX Metrix以保持方法一致;本次於12/19(週六)執行,取得週五12/18 16:45 ET收盤後快照(12/18季度結算已完成,涵蓋12/21-1/15到期)。快照價727.2為延遲報價,SPY正式收盤727.39。SPY淨GEX +29.2億美元/1%(上次12/14快照-55.5億),Zero Gamma由750.7下移至706.7,現價高於Zero Gamma約20.5點(約2.9%),為11/6以來首度回到正Gamma。Call Wall 725(Call OI約6.9萬口、Call Gamma約9.1億美元/1%)、第二Call Wall 730;Put Wall 730(Put OI約5.0萬口)、第二Put Wall 700(Put OI約12.7萬口,為前五大Put Gamma履約價中未平倉最多者);750另有約11.6萬口Call;12/21到期Max Pain 710。QQQ:淨GEX +25.2億美元/1%(上次-31.9億)、Zero Gamma 639.7(上次688.9),Call Wall 680(約11.2萬口)、第二Call Wall 670,Put Wall 650(約8.7萬口),快照價677.46、正式收盤677.90,12/21到期Max Pain 650。"
+   "note": "Chrome擴充未連線,沿用GEX Metrix以保持方法一致;本次於12/19(週六)執行,取得週五12/18 16:45 ET收盤後快照(12/18季度結算已完成,涵蓋12/21-1/15到期)。快照價727.2為延遲報價,SPY正式收盤727.39。SPY淨GEX +29.2億美元/1%(上次12/14快照-55.5億),Zero Gamma由750.7下移至706.7,現價高於Zero Gamma約20.5點(約2.9%),為11/6以來首度回到正Gamma。Call Wall 725(Call OI約6.9萬口、Call Gamma約9.1億美元/1%)、第二Call Wall 730;Put Wall 730(Put OI約5.0萬口)、第二Put Wall 700(Put OI約12.7萬口,為前五大Put Gamma履約價中未平倉最多者);750另有約11.6萬口Call;12/21到期Max Pain 710。QQQ:淨GEX +25.2億美元/1%(上次-31.9億)、Zero Gamma 639.7(上次688.9),Call Wall 680(約11.2萬口)、第二Call Wall 670,Put Wall 650(約8.7萬口),快照價677.46、正式收盤677.90,12/21到期Max Pain 650。",
+   "qqq": {
+    "callWall": 680,
+    "putWall": 650,
+    "gammaFlip": 639.7
+   }
   },
   "meta": {
    "indices": {

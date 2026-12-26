@@ -507,7 +507,12 @@ WEEKLY.report("2026-09-25", {
    "gammaFlip": 759.5,
    "spot": 771.35,
    "spotLabel": "SPY 771.35",
-   "note": "bullflow週末無快照,本週改用GEX Metrix 9/25 16:45 ET(延遲15分鐘)數據。SPY高於Zero Gamma(759.5)約11.7點,淨GEX約+91.6億美元/1%,做市商處於正Gamma區間,避險行為傾向壓抑波動;Put Wall(770)與Call Wall(772)緊貼現價,短線易呈磁吸盤整。759.5亦與50日線(約760)重疊,若跌破將轉入負Gamma、波動放大。QQQ:Zero Gamma 718.1,Call/Put Wall同在745(現價約744.5),淨GEX約+72.4億美元/1%。"
+   "note": "bullflow週末無快照,本週改用GEX Metrix 9/25 16:45 ET(延遲15分鐘)數據。SPY高於Zero Gamma(759.5)約11.7點,淨GEX約+91.6億美元/1%,做市商處於正Gamma區間,避險行為傾向壓抑波動;Put Wall(770)與Call Wall(772)緊貼現價,短線易呈磁吸盤整。759.5亦與50日線(約760)重疊,若跌破將轉入負Gamma、波動放大。QQQ:Zero Gamma 718.1,Call/Put Wall同在745(現價約744.5),淨GEX約+72.4億美元/1%。",
+   "qqq": {
+    "callWall": 745,
+    "putWall": 745,
+    "gammaFlip": 718.1
+   }
   },
   "meta": {
    "indices": {

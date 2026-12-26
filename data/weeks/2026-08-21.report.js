@@ -498,7 +498,12 @@ WEEKLY.report("2026-08-21", {
    "gammaFlip": 769,
    "spot": 762.14,
    "spotLabel": "SPY 762.14",
-   "note": "資料來源改用flashalpha.com(bullflow.io本週因純前端渲染無法自動化擷取)。SPY Gamma部位轉為淨負值(約-132億美元),spot已跌破Gamma Flip($769)進入放大波動區間,Call Wall於$770、Put Wall於$760;QQQ同步呈現負Gamma(約-55億美元),spot $710.89,Gamma Flip $719、Call Wall $720、Put Wall $700。做市商避險呈現放大波動格局,與上週的低波動盤整明顯不同。"
+   "note": "資料來源改用flashalpha.com(bullflow.io本週因純前端渲染無法自動化擷取)。SPY Gamma部位轉為淨負值(約-132億美元),spot已跌破Gamma Flip($769)進入放大波動區間,Call Wall於$770、Put Wall於$760;QQQ同步呈現負Gamma(約-55億美元),spot $710.89,Gamma Flip $719、Call Wall $720、Put Wall $700。做市商避險呈現放大波動格局,與上週的低波動盤整明顯不同。",
+   "qqq": {
+    "callWall": 720,
+    "putWall": 700,
+    "gammaFlip": 719
+   }
   },
   "meta": {
    "indices": {

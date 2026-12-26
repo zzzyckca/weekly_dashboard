@@ -498,7 +498,12 @@ WEEKLY.report("2026-08-07", {
    "gammaFlip": 771,
    "spot": 773.4,
    "spotLabel": "SPY 773.40",
-   "note": "SPY 站上 Gamma Flip($771)並逼近最大正 Gamma 牆 $775,做市商避險呈正向助漲格局;QQQ 同步走高,Gamma Flip $721、Call Wall $730,Put Wall 遠在 $660,下檔保護仍充足。"
+   "note": "SPY 站上 Gamma Flip($771)並逼近最大正 Gamma 牆 $775,做市商避險呈正向助漲格局;QQQ 同步走高,Gamma Flip $721、Call Wall $730,Put Wall 遠在 $660,下檔保護仍充足。",
+   "qqq": {
+    "callWall": 730,
+    "putWall": 660,
+    "gammaFlip": 721
+   }
   },
   "meta": {
    "indices": {

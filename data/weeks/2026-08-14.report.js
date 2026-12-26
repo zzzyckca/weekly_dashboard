@@ -498,7 +498,12 @@ WEEKLY.report("2026-08-14", {
    "gammaFlip": 778,
    "spot": 776.01,
    "spotLabel": "SPY 776.01",
-   "note": "SPY 現貨緊貼 Gamma Flip($778)下方,Call Wall 上方僅約 4 美元($780),Put Wall 在 $765 提供下檔保護;QQQ 同步呈現緊繃格局,Gamma Flip $734、Call Wall $740,Put Wall 遠在 $660,做市商避險呈現罕見的低波動窄幅盤整格局。"
+   "note": "SPY 現貨緊貼 Gamma Flip($778)下方,Call Wall 上方僅約 4 美元($780),Put Wall 在 $765 提供下檔保護;QQQ 同步呈現緊繃格局,Gamma Flip $734、Call Wall $740,Put Wall 遠在 $660,做市商避險呈現罕見的低波動窄幅盤整格局。",
+   "qqq": {
+    "callWall": 740,
+    "putWall": 660,
+    "gammaFlip": 734
+   }
   },
   "meta": {
    "indices": {

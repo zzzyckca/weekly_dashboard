@@ -13,8 +13,11 @@ export const brief = (w) => {
   p(`===== ${w} 這一週的數字（${s.prev} 收市對 ${s.asof} 收市，${s.days.length} 個交易日）=====`)
   p(`\n[指數] `, ['SPY', 'QQQ', 'DIA', 'IWM', 'RSP', 'SOXX'].filter((x) => T[x]).map((x) => `${x} ${T[x].c} ${pc(T[x].w)}`).join('、'))
   p(`SPY 週高 ${k.h}、週低 ${k.l}，每日收市 ${k.dc.join(' / ')}；20日線 ${k.ma20}、50日線 ${k.ma50}、100日線 ${k.ma100}、200日線 ${k.ma200}；離52週高 ${pc(k.off, 1)}；日均成交是前50日的 ${Math.round(100 * s.vol)}%`)
-  const V = s.vp ?? {}, side = ([a, , b]) => (k.c > b ? '價值區上方' : k.c < a ? '價值區下方' : '價值區內'), va = [['m6', '六個月'], ['w4', '四週'], ['w1', '這一週'], ['w0', '上一週']].filter(([q]) => V[q])
-  if (va.length) p(`SPY 成交量分布，VAL／POC／VAH：`, va.map(([q, n]) => `${n} ${V[q].va.join('／')}（收市在${side(V[q].va)}）`).join('、'))
+  if (T.QQQ) p(`QQQ 週高 ${T.QQQ.h}、週低 ${T.QQQ.l}；20日線 ${T.QQQ.ma20}、50日線 ${T.QQQ.ma50}、100日線 ${T.QQQ.ma100}、200日線 ${T.QQQ.ma200}`)
+  for (const [x, V] of [['SPY', s.vp], ...Object.entries(s.moreD ?? {}).map(([x, d]) => [x, d.vp])]) {
+    const side = ([a, , b]) => (T[x].c > b ? '價值區上方' : T[x].c < a ? '價值區下方' : '價值區內'), va = [['m6', '六個月'], ['w4', '四週'], ['w1', '這一週'], ['w0', '上一週']].filter(([q]) => V?.[q])
+    if (va.length) p(`${x} 成交量分布，VAL／POC／VAH：`, va.map(([q, n]) => `${n} ${V[q].va.join('／')}（收市在${side(V[q].va)}）`).join('、'))
+  }
   p(`[板塊，價格漲跌] `, s.etfs.filter((e) => /spdr/.test(e.g)).sort((a, b) => b.wp - a.wp).map((e) => `${e.s} ${e.n} ${pc(e.wp)}`).join('、'))
   p(`[對標普貢獻，百分點，以市值估算] `, s.week.sectors.map((x) => `${x.zh} ${sg(x.c)}`).join('、'), `；拉升 ${s.week.push.map((x) => `${x.s} ${sg(x.c)}`).join('、')}；拖累 ${s.week.drag.map((x) => `${x.s} ${sg(x.c)}`).join('、')}`)
   p(`[成分股] ${s.week.up}% 上漲、${s.week.beat}% 跑贏 SPY、中位數 ${pc(s.week.median)}；升最多 ${s.week.best.slice(0, 5).map((x) => `${x.s} ${pc(x.w, 1)}`).join('、')}；跌最多 ${s.week.worst.slice(0, 5).map((x) => `${x.s} ${pc(x.w, 1)}`).join('、')}`)

@@ -47,9 +47,11 @@ export const gather = async ({ say, week, day, putCallFrom, known }) => {
   const etf = await X.yahoo([...need, ...fed]), long = await X.yahoo(B.LONG, { range: '10y', size: 4 })
   const none = [...new Set(need)].filter((s) => !etf.has(s)); if (none.length) missing.push(none.length > 12 ? `Yahoo ${none.length} 檔 ETF` : `Yahoo：${none.join('、')}`); if (!fed.some((s) => etf.has(s))) missing.push('聯邦基金期貨')
   const gone = B.LONG.filter((s) => !long.has(s)); if (gone.length) missing.push(`Yahoo 十年日線：${gone.join('、')}`)
-  // SPY inside the day, for its volume at price: five-minute bars where Yahoo still has them, hourly ones for the long stretch
-  const hours = await X.intraday('SPY', '60m', '730d'), fives = await X.intraday('SPY', '5m', '60d')
-  if (!hours) missing.push('SPY 小時線（成交量分布改用日線估算）'); if (!fives && fresh) missing.push('SPY 五分鐘線（這次沒有四週和一週的成交量分布）')
+  // inside the day, for the volume at price: five-minute bars where Yahoo still has them, hourly ones for the long stretch
+  const within = {}; for (const s of B.CHARTS) {
+    const [hours, fives] = await Promise.all([X.intraday(s, '60m', '730d'), X.intraday(s, '5m', '60d')]); within[s] = { hours, fives }
+    if (!hours) missing.push(`${s} 小時線（成交量分布改用日線估算）`); if (!fives && fresh) missing.push(`${s} 五分鐘線（這次沒有四週和一週的成交量分布）`)
+  }
   say(`    ${etf.size + long.size} 檔${lap()}`)
 
   say('4/5 利率、信用利差、Fed 資產負債表（FRED、美國財政部）')
@@ -63,7 +65,7 @@ export const gather = async ({ say, week, day, putCallFrom, known }) => {
   say(`    完成${lap()}`)
 
   const yields = B.mergeYields(fred, nominal, real), hy = fred.get(B.FRED.hy), ig = fred.get(B.FRED.ig)
-  return { cfg, missing, pc, hold, lists: { stocks: all ? list : saved.stocks, members }, src: { fred, yields }, scanSrc: { hy, ig, yields }, ctx: B.prepare({ bars, list, members, revenue, etf, long, config: cfg, names, etfList, watch, inside: { hours, fives } }) }
+  return { cfg, missing, pc, hold, lists: { stocks: all ? list : saved.stocks, members }, src: { fred, yields }, scanSrc: { hy, ig, yields }, ctx: B.prepare({ bars, list, members, revenue, etf, long, config: cfg, names, etfList, watch, inside: within }) }
 }
 
 /** The market week a run is about: the last one whose final session has closed (New York time). */

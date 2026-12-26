@@ -508,7 +508,12 @@ WEEKLY.report("2026-11-06", {
    "gammaFlip": 809.2,
    "spot": 735.34,
    "spotLabel": "SPY 735.34",
-   "note": "Chrome擴充未連線,沿用GEX Metrix 11/6 16:44 ET收盤快照以保持方法一致。SPY由最近一次GEX快照10/2的正Gamma(淨GEX +101億美元/1%、Zero Gamma 756.1;10/9-10/30為事後補建,無GEX資料)翻轉為負Gamma:淨GEX -90.1億美元/1%,現價735.34低於Zero Gamma 809.2約74點——翻轉點遠在現價之上,代表附近價位全區間為負Gamma,做市商避險將順勢放大波動,而非吸收波動。Put Wall 725(未平倉約16.4萬口、Put Gamma約11.9億美元/1%)與200日線730.4構成本輪最重要的支撐帶;Call Wall 750為上方第一道壓力,11/9到期Max Pain 747。QQQ:淨GEX -22.8億美元/1%、Zero Gamma 746.9、Put Wall 650、Call Wall 670(現價656.06)。"
+   "note": "Chrome擴充未連線,沿用GEX Metrix 11/6 16:44 ET收盤快照以保持方法一致。SPY由最近一次GEX快照10/2的正Gamma(淨GEX +101億美元/1%、Zero Gamma 756.1;10/9-10/30為事後補建,無GEX資料)翻轉為負Gamma:淨GEX -90.1億美元/1%,現價735.34低於Zero Gamma 809.2約74點——翻轉點遠在現價之上,代表附近價位全區間為負Gamma,做市商避險將順勢放大波動,而非吸收波動。Put Wall 725(未平倉約16.4萬口、Put Gamma約11.9億美元/1%)與200日線730.4構成本輪最重要的支撐帶;Call Wall 750為上方第一道壓力,11/9到期Max Pain 747。QQQ:淨GEX -22.8億美元/1%、Zero Gamma 746.9、Put Wall 650、Call Wall 670(現價656.06)。",
+   "qqq": {
+    "callWall": 670,
+    "putWall": 650,
+    "gammaFlip": 746.9
+   }
   },
   "meta": {
    "indices": {
