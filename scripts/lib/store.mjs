@@ -52,6 +52,17 @@ export const saveNames = (info) => {
 }
 export const saveSeries = (d) => write(path.join(DATA, 'series.js'), `WEEKLY.series(${lines(d, 2)});\n`)
 export const loadSeries = () => tryLoad(path.join(DATA, 'series.js'))
+export const loadDays = () => tryLoad(path.join(DATA, 'days.js')) ?? {}
+/** The daily charts. Yahoo drops five-minute bars after 60 days, so a stored day keeps its finer volume; and when only two years came in, the older days stay. */
+export const saveDays = (now) => {
+  const old = loadDays(), RANK = { d: 0, h: 1, f: 2 }, out = { ...old }
+  for (const [s, rows] of Object.entries(now)) {
+    const was = new Map((old[s] ?? []).map((r) => [r[0], r])), same = (o, r) => Math.abs(o[4] / r[4] - 1) < 0.005 // not after a share split
+    const kept = rows.map((r) => { const o = was.get(r[0]); return o && RANK[o[5]] > RANK[r[5]] && same(o, r) ? [...r.slice(0, 5), ...o.slice(5)] : r }), link = rows.length && was.get(rows[0][0])
+    out[s] = [...(link && same(link, rows[0]) ? old[s].filter((r) => r[0] < rows[0][0]) : []), ...kept, ...(old[s] ?? []).filter((r) => rows.length && r[0] > rows.at(-1)[0])].slice(-1260)
+  }
+  write(path.join(DATA, 'days.js'), `WEEKLY.days(${lines(out, 2)});\n`)
+}
 export const loadIndex = () => tryLoad(path.join(DATA, 'index.js'))
 export const loadWatch = () => readJson(path.join(DATA, 'watchlist.json'))
 /** The stock list of the last run and the index members over time: {stocks: [{s, name, sector, industry, cap, stock}], members: [[symbol, index, from, to, sector]]} */

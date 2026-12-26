@@ -14,8 +14,9 @@
 - 綠色只代表漲，紅色只代表跌。數據用藍色。
 - 數據直接向來源下載（Yahoo、Nasdaq、State Street、SEC、財政部、FRED、Cboe），不用別人整理好的資料庫。
 - 某個來源取不到時，寫進 `missing`，讓頁面和終端機都說出來，不要用舊數字或猜測補上。只有股票名單和營收增長可以沿用上次，並且要註明「沿用上次」。
-- `scan.js` 裡總覽的日線圖：SPY 是 `spyD` 和 `vp`（成交量分布），QQQ 在 `moreD`。要加另一檔，改 `scripts/lib/build.mjs` 的 `CHARTS`，價位寫在週報的 `levels代號`。
-- 成交量分布的四週和一週要用五分鐘線計，Yahoo 只保留 60 天，過了就補不回來。重算舊的一週時，程式會保留原有的，不要刪。
+- 總覽的日線圖讀 `data/days.js`：SPY 和 QQQ 五年的每一天，連同每個價位的成交量。只有總覽會載入。格式和成交量分布的算法都在 `assets/volume.js`，頁面和 `scripts/` 共用同一份。
+- `days.js` 不要刪。Yahoo 只保留 60 天的五分鐘線，過了就補不回來；`scan` 會保留已有的，再接著寫。
+- 日線圖要加另一檔：改 `scripts/lib/build.mjs` 的 `CHARTS`，價位寫在週報的 `levels代號`。
 - `index.html` 裡的 `?v=` 是版本號，`scan` 和 `check` 會自動更新，讓瀏覽器馬上拿到新檔。不要手改，但要一起提交。
 - `data/members.json` 記下指數成分股的加入和移出日期，由 `scan` 每週接著寫。來源只公布今天的名單，所以刪了補不回來。
 - 計算的定義寫在 `scripts/lib/calc.mjs` 開頭和頁尾「數據來源與定義」，改了要兩邊一起改。

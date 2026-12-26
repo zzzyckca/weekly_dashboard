@@ -1,6 +1,8 @@
 // The math. No network, no files: bars in, plain objects out.
 // Definitions match the daily scanner (market_scanner.py), sampled at each week's last session.
 
+import '../../assets/volume.js'
+
 export const SECTORS = [
   // GICS name, short code, SPDR ETF, Chinese name
   ['Information Technology', 'it', 'XLK', '科技'],
@@ -357,24 +359,18 @@ export const ticker = (x, ix, t, weekEnds, { candles = 52 } = {}) => {
   return { d: ix[e], o: wk[0], h: wk[1], l: wk[2], c: wk[3], w: ch(w(1)), w4: ch(w(4)), w13: weekEnds.length > 13 ? ch(w(13)) : null, ytd: y0 >= 0 ? ch(y0) : null, off: r1(pct(x.c[e], hi)), ma20: r2(mean(x.c, e, 20)), ma50: r2(mean(x.c, e, 50)), ma100: r2(mean(x.c, e, 100)), ma200: r2(mean(x.c, e, 200)), dc: ix.slice(w(1) + 1, t + 1).map((d, i) => r2(x.c[w(1) + 1 + i])), ...(candles > 1 ? { k, m10: wm(10), m40: wm(40) } : { wc: closes.slice(-52).map(r2) }) }
 }
 
-// ---- volume at price: where the trading was done ----------------------------------------------------------
+// ---- volume at price, one day at a time. Adding days up and the value area are in assets/volume.js, which the page uses too ------------------
 
 /** One short bar with several times the volume of both its neighbours is a block or a late report, not trading at that price. It gets their average. */
 const calm = (bars) => { const usual = bars.reduce((s, b) => s + b[2], 0) / bars.length; return bars.map((b, i) => { const p = bars[i - 1], n = bars[i + 1]; return p && n && b[2] > 3 * usual && b[2] > 3 * Math.max(p[2], n[2]) ? [b[0], b[1], (p[2] + n[2]) / 2] : b }) }
-/**
- * days: one list of [high, low, volume] bars per day; a bar's volume is spread evenly between its low and its high.
- * v: share of all volume in each step from `lo` upwards, in hundredths of a percent.
- * va: [VAL, POC, VAH]. POC is the middle of the fullest step. From there the value area grows, two steps up or two steps down, whichever holds more, until 70% of the volume is inside.
- */
-export const volumeAt = (days, step) => {
-  const bars = days.flatMap(calm), lo = Math.floor(Math.min(...bars.map((b) => b[1])) / step), v = new Array(Math.floor(Math.max(...bars.map((b) => b[0])) / step) - lo + 1).fill(0)
-  for (const [h, l, n] of bars) {
-    const a = l / step - lo, z = h / step - lo; if (z - a < 1e-6) { v[Math.floor(a)] += n; continue }
+/** [number of the first half dollar, volume in each half dollar from there up, in 10,000 shares]. bars: [[high, low, volume], ...]; a bar's volume is spread evenly between its low and its high. */
+export const dayVolume = (bars, half = Volume.HALF) => {
+  const l = calm(bars), lo = Math.floor(Math.min(...l.map((b) => b[1])) / half), v = new Array(Math.floor(Math.max(...l.map((b) => b[0])) / half) - lo + 1).fill(0)
+  for (const [h, low, n] of l) {
+    const a = low / half - lo, z = h / half - lo; if (z - a < 1e-6) { v[Math.floor(a)] += n; continue }
     for (let i = Math.floor(a); i < v.length && i < z; i++) v[i] += (n * (Math.min(z, i + 1) - Math.max(a, i))) / (z - a)
   }
-  const all = v.reduce((x, y) => x + y, 0), top = v.indexOf(Math.max(...v)), at = (i) => v[i] ?? 0; let a = top, z = top, s = v[top]
-  while (s < 0.7 * all) { const up = at(z + 1) + at(z + 2), down = at(a - 1) + at(a - 2); if (z < v.length - 1 && (up >= down || !a)) { s += up; z = Math.min(v.length - 1, z + 2) } else { s += down; a = Math.max(0, a - 2) } }
-  return { lo: r2(lo * step), step, v: v.map((x) => Math.round((1e4 * x) / all)), va: [(lo + a) * step, (lo + top + 0.5) * step, (lo + z + 1) * step].map(r2) }
+  return [lo, ...v.map((x) => Math.round(x / 1e4))]
 }
 
 // ---- Fed funds futures -> meeting odds (the method CME describes for FedWatch) ------------------------

@@ -4,7 +4,7 @@ window.WEEKLY = {
   index(d) { this.toc = d }, series(d) { this.long = d },
   scan(w, d) { (this.weeks[w] ??= {}).scan = d }, report(w, d) { (this.weeks[w] ??= {}).report = d },
   stocks(w, d) { (this.weeks[w] ??= {}).stocks = d }, names(d) { this.company = d },
-  english(w, d) { (this.weeks[w] ??= {}).english = d }, words(d) { this.en = d },
+  english(w, d) { (this.weeks[w] ??= {}).english = d }, words(d) { this.en = d }, days(d) { this.daily = d },
 }
 window.App = (() => {
   const A = { tabs: {}, live: {}, inner: {}, lang: 'zh' }

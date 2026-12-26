@@ -47,10 +47,10 @@ export const gather = async ({ say, week, day, putCallFrom, known }) => {
   const etf = await X.yahoo([...need, ...fed]), long = await X.yahoo(B.LONG, { range: '10y', size: 4 })
   const none = [...new Set(need)].filter((s) => !etf.has(s)); if (none.length) missing.push(none.length > 12 ? `Yahoo ${none.length} 檔 ETF` : `Yahoo：${none.join('、')}`); if (!fed.some((s) => etf.has(s))) missing.push('聯邦基金期貨')
   const gone = B.LONG.filter((s) => !long.has(s)); if (gone.length) missing.push(`Yahoo 十年日線：${gone.join('、')}`)
-  // inside the day, for the volume at price: five-minute bars where Yahoo still has them, hourly ones for the long stretch
-  const within = {}; for (const s of B.CHARTS) {
-    const [hours, fives] = await Promise.all([X.intraday(s, '60m', '730d'), X.intraday(s, '5m', '60d')]); within[s] = { hours, fives }
-    if (!hours) missing.push(`${s} 小時線（成交量分布改用日線估算）`); if (!fives && fresh) missing.push(`${s} 五分鐘線（這次沒有四週和一週的成交量分布）`)
+  // the daily charts: five years of days, and what was traded inside each day, from five-minute bars where Yahoo still has them and hourly ones before
+  const charts = {}, five = await X.yahoo(B.CHARTS, { range: '5y', size: 2 }); for (const s of B.CHARTS) {
+    const [hours, fives] = await Promise.all([X.intraday(s, '60m', '730d'), X.intraday(s, '5m', '60d')]), px = five.get(s) ?? bars.get(s) ?? etf.get(s); if (px) charts[s] = B.dayRows(px, { hours, fives }, day)
+    if (!five.has(s)) missing.push(`${s} 五年日線（這次只更新近兩年）`); if (!hours) missing.push(`${s} 小時線（成交量分布改用日線估算）`); if (!fives && fresh) missing.push(`${s} 五分鐘線（這次沒有四週和一週的成交量分布）`)
   }
   say(`    ${etf.size + long.size} 檔${lap()}`)
 
@@ -65,7 +65,7 @@ export const gather = async ({ say, week, day, putCallFrom, known }) => {
   say(`    完成${lap()}`)
 
   const yields = B.mergeYields(fred, nominal, real), hy = fred.get(B.FRED.hy), ig = fred.get(B.FRED.ig)
-  return { cfg, missing, pc, hold, lists: { stocks: all ? list : saved.stocks, members }, src: { fred, yields }, scanSrc: { hy, ig, yields }, ctx: B.prepare({ bars, list, members, revenue, etf, long, config: cfg, names, etfList, watch, inside: within }) }
+  return { cfg, missing, pc, hold, lists: { stocks: all ? list : saved.stocks, members }, src: { fred, yields }, scanSrc: { hy, ig, yields }, ctx: B.prepare({ bars, list, members, revenue, etf, long, config: cfg, names, etfList, watch }), charts }
 }
 
 /** The market week a run is about: the last one whose final session has closed (New York time). */

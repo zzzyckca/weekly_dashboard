@@ -60,17 +60,27 @@ App.pages = () => {
     const own = x.R?.[s === 'SPY' ? 'levels' : `levels${s}`]; if (own?.length) return own
     const m = x.R?.metrics?.gamma, g = s === 'SPY' ? m : m?.[s.toLowerCase()], t = x.S.tick[s]; return [g && [g.callWall, 'Call Wall'], g && [g.putWall, 'Put Wall'], g && [g.gammaFlip, 'Zero Gamma'], [t.ma50, $t('50 日線')], [t.ma200, $t('200 日線')]].filter((q) => q && q[0]).map(([p, t]) => ({ p, t }))
   }
-  // SPY and QQQ, each with its levels and its volume at price. A week from before October 2026 has the six months only.
-  const SPAN = [['m6', $t('六個月')], ['w4', $t('四週')], ['w1', $t('這一週')]]
+  // SPY and QQQ day by day, up to the end of the week on screen. App.view: the stretch the chart shows, in days; it stays when the reader goes to another week or symbol.
+  const SPANS = [['m1', $t('1 個月'), 21], ['m3', $t('3 個月'), 63], ['m6', $t('6 個月'), 130], ['y1', $t('1 年'), 252], ['all', $t('全部'), Infinity]]
   const dayChart = (x) => block('day', () => {
-    const { S } = x, phone = innerWidth < 760, tall = App.zoom || (phone ? 440 : Math.round(Math.max(460, Math.min(800, innerHeight * 0.72)))), all = { SPY: { ...S.spyD, vp: S.vp }, ...S.moreD }, s = all[App.ui('sym', 'SPY')] ? App.ui('sym', 'SPY') : 'SPY', d = all[s], V = d.vp ?? {}, close = S.tick[s].c
-    const have = SPAN.filter(([k]) => V[k]), on = have.find(([k]) => k === App.ui('vp', 'm6')) ?? have[0], key = (c, t, box) => `<span><i${box ? ' class="box"' : ''} style="background:${c}"></i>${t}</span>`, lines = [[$t('20 日線'), d.m20, S1], [$t('50 日線'), d.m50, S2], [$t('200 日線'), d.m200, S3]]
-    const place = ([lo, , hi]) => (close > hi ? $t('價值區上方') : close < lo ? $t('價值區下方') : $t('價值區內')), a = V.w1?.va, b = V.w0?.va, moved = a && b && (a[0] > b[0] && a[2] > b[2] ? $t('這一週的價值區比上一週上移。') : a[0] < b[0] && a[2] < b[2] ? $t('這一週的價值區比上一週下移。') : $t('這一週的價值區和上一週重疊。'))
-    return `<div class="tools day">${Object.keys(all).length > 1 ? `<div class="syms" role="group">${Object.keys(all).map((k) => `<button type="button" data-ui="sym" data-v="${k}" data-live-of="day" aria-pressed="${k === s}">${k}</button>`).join('')}</div>` : ''}
-        <div class="legend">${App.zoom ? `<b>${ymd(x.w)}</b>` : ''}${lines.map(([n, , c]) => key(c, n)).join('')}${on ? key('var(--vpin)', $t('價值區，占七成成交'), 1) : ''}</div>
-        ${have.length > 1 ? `<div class="pick"><span>${$t('成交量分布')}</span>${seg('vp', have, on[0], 'day')}</div>` : ''}<div class="seg zoomb"><button type="button" data-zoom>${App.zoom ? $t('縮小') : $t('放大')}</button></div></div>
-      <div class="hang">${C.candles({ d: S.spyD.d, o: d.o, h: d.h, l: d.l, c: d.c, lines: lines.map(([n, v, c]) => ({ n, v, c })), levels: levels(x, s), vp: on && { ...V[on[0]], n: on[1] }, H: tall, label: $t('{0} 近六個月日線、關鍵價位與成交量分布', s) })}</div>
-      ${on ? `<table class="mini vpt"><thead><tr><th>${$t('{0} 成交量分布', s)}</th><th class="n">VAL</th><th class="n">POC</th><th class="n">VAH</th><th>${$t('收市 {0}', num(close))}</th></tr></thead><tbody>${[...have, ...(b ? [['w0', $t('上一週')]] : [])].map(([k, t]) => `<tr><td>${t}<span class="dimt x1"> ${$t('{0} 起', md(V[k].from))}</span></td>${V[k].va.map((p) => `<td class="n">${C.price(p)}</td>`).join('')}<td>${place(V[k].va)}</td></tr>`).join('')}</tbody></table>${moved ? `<p class="dimt">${moved}</p>` : ''}` : ''}`
+    const all = window.WEEKLY.daily; if (!all?.SPY?.length) return none($t('讀不到 data/days.js。執行 node scripts/weekly.mjs scan 會重新下載。'))
+    const s = all[App.ui('sym', 'SPY')] ? App.ui('sym', 'SPY') : 'SPY', rows = all[s].filter((r) => r[0] <= x.S.asof), n = rows.length, close = rows[n - 1][4], v = (App.view ??= {}), span = SPANS.find((q) => q[0] === App.ui('span', 'm6')) ?? SPANS[2]
+    const len = Math.min(n, v.free ? v.b - v.a : span[2]); if (!v.free || v.w !== x.w) Object.assign(v, { a: n - len, b: n, w: x.w }); v.n = n; v.b = Math.min(v.b, n); v.a = Math.max(0, Math.min(v.a, v.b - 1))
+    const mean = (k) => { let q = 0; return rows.map((r, i) => { q += r[4] - (i >= k ? rows[i - k][4] : 0); return i >= k - 1 ? q / k : null }) }, lines = [[$t('20 日線'), 20, S1], [$t('50 日線'), 50, S2], [$t('200 日線'), 200, S3]].map(([t, k, c]) => ({ n: t, v: mean(k), c }))
+    // the volume at price: of the days on screen, or of four weeks or one week, which need five-minute bars and so start in October 2026
+    const W = Volume.weeks(rows, x.w), have = [['on', $t('圖上範圍')], ['w4', $t('四週')], ['w1', $t('這一週')]].filter(([k]) => k === 'on' || W[k]), on = have.find(([k]) => k === App.ui('vp', 'on')) ?? have[0], seen = () => rows.slice(Math.round(v.a), Math.max(Math.round(v.a) + 1, Math.round(v.b))), at = (l) => Volume.at(l, Volume.stepFor(l.length))
+    const profile = () => { const p = at(on[0] === 'on' ? seen() : W[on[0]]); return p && { ...p, n: on[1] } }
+    const place = ([lo, , hi]) => (close > hi ? $t('價值區上方') : close < lo ? $t('價值區下方') : $t('價值區內')), p1 = W.w1 && at(W.w1).va, p0 = W.w0 && at(W.w0).va, moved = p1 && p0 && (p1[0] > p0[0] && p1[2] > p0[2] ? $t('這一週的價值區比上一週上移。') : p1[0] < p0[0] && p1[2] < p0[2] ? $t('這一週的價值區比上一週下移。') : $t('這一週的價值區和上一週重疊。'))
+    const values = () => {
+      const l = seen(), day = l[0][0].slice(0, 4) === x.w.slice(0, 4) ? md : ymd, rough = l.length < 40 && l.some((r) => r[5] !== 'f') // few days, and only hourly bars or none for some of them
+      return `<table class="mini vpt"><thead><tr><th>${$t('{0} 成交量分布', s)}</th><th class="n">VAL</th><th class="n">POC</th><th class="n">VAH</th><th>${$t('收市 {0}', num(close))}</th></tr></thead><tbody>${[['on', $t('圖上範圍'), l], ['w4', $t('四週'), W.w4], ['w1', $t('這一週'), W.w1], ['w0', $t('上一週'), W.w0]].filter((q) => q[2]).map(([k, t, d]) => { const p = at(d)?.va; return p ? `<tr><td>${t}<span class="dimt x1"> ${k === 'on' ? $t('{0} 至 {1}', day(d[0][0]), day(d.at(-1)[0])) : $t('{0} 起', md(d[0][0]))}</span>${k === 'on' && rough ? `<span class="dimt" data-tip="${$t('這段日子沒有五分鐘線，只能用小時線或日線估算')}">${$t('（約數）')}</span>` : ''}</td>${p.map((q) => `<td class="n">${C.price(q)}</td>`).join('')}<td>${place(p)}</td></tr>` : '' }).join('')}</tbody></table>${moved ? `<p class="dimt">${moved}</p>` : ''}`
+    }
+    const phone = innerWidth < 760, H = App.zoom || (phone ? 440 : Math.round(Math.max(460, Math.min(800, innerHeight * 0.72))))
+    return `<div class="tools day"><div class="syms" role="group">${Object.keys(all).map((k) => `<button type="button" data-ui="sym" data-v="${k}" data-live-of="day" aria-pressed="${k === s}">${k}</button>`).join('')}</div>
+        <div class="seg spans" role="group">${SPANS.map(([k, t]) => `<button type="button" data-span="${k}" data-live-of="day" aria-pressed="${!v.free && k === span[0]}">${t}</button>`).join('')}</div>
+        ${have.length > 1 ? `<div class="pick"><span>${$t('成交量分布')}</span>${seg('vp', have, on[0], 'day')}</div>` : ''}<div class="seg zoomb"><button type="button" data-zoom>${App.zoom ? $t('退出全螢幕') : $t('全螢幕')}</button></div></div>
+      <div class="legend day2">${App.zoom ? `<b>${ymd(x.w)}</b>` : ''}${lines.map((l) => `<span><i style="background:${l.c}"></i>${l.n}</span>`).join('')}<span><i class="box" style="background:var(--vpin)"></i>${$t('價值區，占七成成交')}</span><span class="hint"><span class="byhand">${$t('左右拖動，兩指縮放')}</span><span class="bymouse">${App.zoom ? $t('拖動可以左右移，捲動可以縮放，連點兩下還原') : $t('拖動可以左右移。點一下圖再捲動，可以縮放。連點兩下還原')}</span></span></div>
+      <div class="hang">${C.days({ rows, view: v, lines, levels: levels(x, s), profile, H, label: $t('{0} 日線、關鍵價位與成交量分布', s) })}</div>${block('dayT', values)}`
   })
   const calendar = (R) => (R?.calendar?.length ? `<ol class="cal">${R.calendar.map((c) => `<li class="${c.hot ? 'hot' : ''}"><time>${$t('{0}<small>週{1}</small>', md(c.d), App.weekday(c.d))}</time><div><b>${txt(c.what)}</b>${c.t ? `<span class="dimt"> ${esc(c.t)}</span>` : ''}${c.why ? `<p>${txt(c.why)}</p>` : ''}</div></li>`).join('')}</ol>` : '')
 
@@ -78,7 +88,7 @@ App.pages = () => {
     const { S, R } = x, v = R?.verdict, wh = R?.macro?.whatHappened ?? [], why = v?.reasons ?? []
     return `<section class="hero"><div><h1>${phrases(v?.headline || R?.changeNote || $t('{0}：{1}% 的成分股站上 50 日線', zh.state[S.state], num(S.now.p50, 0)))}</h1>
       ${why.length ? `<dl class="why">${why.map((q) => `<dt>${txt(q.bold)}</dt><dd>${txt(q.text)}</dd>`).join('')}</dl>` : wh.length ? `<ul class="why0">${wh.map((q) => `<li>${txt(q.bold.replace(/[:：]\s*$/, ''))}</li>`).join('')}</ul>` : R ? '' : none(NOREPORT)}</div>${gauges(x)}</section>
-      ${sec(S.moreD ? $t('SPY、QQQ 與關鍵價位') : $t('SPY 與關鍵價位'), $t('近六個月日線。右邊的價位來自這一週的分析，藍色的是成交量分布的 VAH、POC、VAL。'), dayChart(x))}
+      ${sec($t('SPY、QQQ 與關鍵價位'), $t('日線圖。右邊的價位來自這一週的分析，藍色的是成交量分布的 VAH、POC、VAL。'), dayChart(x))}
       ${sec($t('讀數'), $t('{0} 收市對 {1} 收市。bp 是基點，100 bp 等於 1 個百分點。', ymd(S.prev), ymd(S.asof)), `<div class="two rd"><div>${indices(S)}${moved(S)}</div>${macro(x)}</div>`)}
       ${wh.length ? sec($t('這一週發生什麼'), '', paras(wh)) : ''}
       ${R?.calendar?.length ? sec($t('接下來看什麼'), '', calendar(R)) : ''}`

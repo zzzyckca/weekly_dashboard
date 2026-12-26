@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <title>美股週報</title>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="assets/fonts.css?v=f59e3b67">
-<link rel="stylesheet" href="assets/app.css?v=f59e3b67">
+<link rel="stylesheet" href="assets/fonts.css?v=1aa401f3">
+<link rel="stylesheet" href="assets/app.css?v=1aa401f3">
 <script>try { const u = JSON.parse(localStorage.getItem('weekly-ui')), h = document.documentElement; if (u?.theme) h.dataset.theme = u.theme; if (u?.lang === 'en') h.lang = 'en' } catch { /* follow the system, in Chinese */ }</script>
 </head>
 <body>
@@ -34,18 +34,19 @@
       <dt data-t>超跌、偏弱、中性、強勢</dt><dd data-t>超跌是站上 20 日線的不到 20%。其餘看站上 50 日線的比例：少於 40% 是偏弱，多於 65% 是強勢，中間是中性。</dd>
       <dt data-t>市寬推力</dt><dd data-t>上漲股票比例的 10 日 EMA，在十日內由 40% 以下升到 61.5%。</dd>
       <dt data-t>輪動圖</dt><dd data-t>ETF 週線收市除以 SPY，取 3 週 EMA，再除以它自己的 10 週平均，乘 100，就是相對強度。直軸是相對強度除以上一週的相對強度，再乘 100。</dd>
-      <dt data-t>成交量分布</dt><dd data-t>SPY 和 QQQ 在每個價位成交多少，只計正常交易時段。POC 是成交最多的價位。價值區從 POC 向上下擴大，直到包括七成成交，上緣是 VAH，下緣是 VAL。六個月用小時線計，每格 1 美元。四週和一週用五分鐘線計，每格 0.5 美元。Yahoo 只保留 60 天的五分鐘線，所以較早的週只有六個月。</dd>
+      <dt data-t>成交量分布</dt><dd data-t>SPY 和 QQQ 在每個價位成交多少，只計正常交易時段。POC 是成交最多的價位。價值區從 POC 向上下擴大，直到包括七成成交，上緣是 VAH，下緣是 VAL。2026 年 10 月起用五分鐘線計，2024 年 2 月起用小時線，更早的用每天的高低價和成交量估算。範圍超過 40 天，每格 1 美元；短一點的，每格 0.5 美元。四週和一週一定要有五分鐘線，所以較早的週沒有這兩項。</dd>
       <dt data-t>來源</dt><dd data-t>美股日線、ETF、期貨：Yahoo Finance。股票名單、市值、行業、那斯達克 100 成分股：Nasdaq。標普 500 成分股、板塊 ETF 的持股和比重：State Street，只公布最新一份，所以 2026/12/25 之前的週沒有比重。營收：美國證監會（SEC）。利率與信用利差：美國財政部、FRED。Put/Call：Cboe。都是免費公開數據，偶爾會遲到或出錯。</dd>
     </dl>
   </details>
   <p data-t>歷史統計和個人研究筆記，不是投資建議。</p>
 </footer>
 <div id="tip" role="tooltip" hidden></div>
-<script src="assets/core.js?v=f59e3b67"></script>
-<script src="data/index.js?v=f59e3b67"></script>
-<script src="data/series.js?v=f59e3b67"></script>
-<script src="assets/charts.js?v=f59e3b67"></script>
-<script src="assets/tabs.js?v=f59e3b67"></script>
-<script src="assets/app.js?v=f59e3b67"></script>
+<script src="assets/core.js?v=1aa401f3"></script>
+<script src="assets/volume.js?v=1aa401f3"></script>
+<script src="data/index.js?v=1aa401f3"></script>
+<script src="data/series.js?v=1aa401f3"></script>
+<script src="assets/charts.js?v=1aa401f3"></script>
+<script src="assets/tabs.js?v=1aa401f3"></script>
+<script src="assets/app.js?v=1aa401f3"></script>
 </body>
 </html>

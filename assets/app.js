@@ -48,7 +48,7 @@
   }
   const route = async () => {
     const mine = ++turn, ws = W.toc.weeks, [a, b] = location.hash.slice(1).split('/'), i = Math.max(0, ws.some((q) => q.w === a) ? ws.findIndex((q) => q.w === a) : ws.length - 1), e = ws[i], pe = ws[i - 1], tab = App.tabs[b] ? b : 'overview'
-    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, tab === 'rotation' && e.stocks ? stocks(e.w) : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
+    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, tab === 'rotation' && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
     cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: report(now), PS: old.scan, PR: report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
   }
 
@@ -67,6 +67,7 @@
     else if (d.ui) { App.set(d.ui, d.v); again(el) }
     else if (d.sort) { App.set(`sort-${d.sort}`, [+d.i, +d.dir]); again(el) }
     else if (d.open) { App.toggle(el); hide() }
+    else if (d.span) { App.set('span', d.span); App.view.free = false; again(el) }
     else if (d.zoom !== undefined) { zoom(!App.zoom); draw(true); if (!App.zoom) scrollTo(0, back); $('[data-zoom]').focus({ preventScroll: true }) }
     else if (d.rest !== undefined) { el.closest('.in').classList.add('full'); hide() }
     else if (d.more) { App.set(`more-${d.more}`, +d.n); again(el) }
@@ -83,6 +84,26 @@
   })
   document.addEventListener('input', (ev) => { const el = ev.target; if (el.type !== 'search') return; App.set(el.dataset.ui, el.value); const at = el.selectionStart; again(el); const n = document.querySelector(`input[data-ui="${el.dataset.ui}"]`); n.focus(); n.setSelectionRange(at, at) })
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && App.zoom) return $('[data-zoom]').click(); if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const b = $(ev.key === 'ArrowLeft' ? '#when button:first-of-type' : ev.key === 'ArrowRight' ? '#when button:last-of-type' : '#none'); if (b && !b.disabled) { ev.preventDefault(); b.click() } })
+
+  // ---- the daily chart: drag it to the side; zoom with the wheel or two fingers; a double click brings the chosen stretch back.
+  // On the page the wheel scrolls, until the chart has been clicked. It is the page's again once the pointer leaves the chart. Ctrl and the wheel always zoom.
+  const held = new Map(), chartAt = (e) => e.target.closest?.('.chart[data-view]'); let armed = null, due = 0
+  const arm = (el) => { armed?.classList.remove('armed'); armed = el; armed?.classList.add('armed') }
+  const shift = (el, how) => { if (!Charts.move(el, how)) return; hide(); due ||= requestAnimationFrame(() => { due = 0; if (!el.isConnected) return; Charts.redraw(el); $('[data-live="dayT"]').innerHTML = App.live.dayT(); for (const b of document.querySelectorAll('[data-span]')) b.setAttribute('aria-pressed', 'false') }) }
+  Charts.wheel = (e) => {
+    const el = e.currentTarget, u = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1, dy = e.deltaY * u, pinch = e.ctrlKey || e.metaKey; if (!(pinch || App.zoom || armed === el)) return; e.preventDefault()
+    shift(el, Math.abs(e.deltaX) > Math.abs(e.deltaY) ? { by: -e.deltaX * u } : { zoom: Math.exp(pinch ? Math.max(-20, Math.min(20, dy)) * 0.01 : Math.max(-150, Math.min(150, dy)) * 0.0015), x: e.clientX - el.getBoundingClientRect().left })
+  }
+  document.addEventListener('pointerdown', (e) => { const el = chartAt(e); if (!el || e.button) return; held.set(e.pointerId, { el, x: e.clientX, y: e.clientY, x0: e.clientX }); if (e.pointerType === 'mouse') { arm(el); e.target.setPointerCapture?.(e.pointerId) } })
+  document.addEventListener('pointermove', (e) => {
+    const h = held.get(e.pointerId); if (!h) { if (armed && chartAt(e) !== armed) arm(null); return }
+    const o = [...held.values()].find((q) => q !== h && q.el === h.el), far = (p) => Math.max(24, Math.hypot(p.x - o.x, p.y - o.y)), to = { x: e.clientX, y: e.clientY }
+    if (o) { h.go = o.go = true; shift(h.el, { zoom: far(h) / far(to), by: (to.x - h.x) / 2, x: (to.x + o.x) / 2 - h.el.getBoundingClientRect().left }) } else if (h.go || Math.abs(to.x - h.x0) > 4) { h.go = true; h.el.classList.add('drag'); shift(h.el, { by: to.x - h.x }) } else return
+    Object.assign(h, to)
+  })
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => { held.get(e.pointerId)?.el.classList.remove('drag'); held.delete(e.pointerId) })
+  document.addEventListener('dblclick', (e) => { if (!chartAt(e)) return; App.view.free = false; const box = $('[data-live="day"]'); box.innerHTML = App.live.day(); Charts.mount(box); Charts.sweep(); if (!App.zoom) arm(box.querySelector('.chart')) })
+
   // charts inside a closed row have no width yet
   document.addEventListener('toggle', (ev) => { if (ev.target.open) Charts.mount(ev.target) }, true)
 
@@ -91,6 +112,7 @@
   const hide = () => { tip.hidden = true; if (on) { Charts.leave(on); on = null } }
   const show = (html, e) => { tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight, x = e.clientX + 16 + w > innerWidth ? e.clientX - w - 14 : e.clientX + 16; tip.style.left = `${Math.max(6, x)}px`; tip.style.top = `${Math.max(6, Math.min(innerHeight - h - 6, e.clientY - h / 2))}px` }
   const move = (e) => {
+    if (held.get(e.pointerId)?.go) return
     const c = e.target.closest?.('.chart'), t = e.target.closest?.('[data-tip]'), w = e.target.closest?.('#ribbon rect[data-w]'); if (on && on !== c) Charts.leave(on); on = c
     if (c) { const h = Charts.hover(c, e); return h ? show(h, e) : void (tip.hidden = true) }
     if (w) { const i = W.long.w.indexOf(w.dataset.w), q = W.toc.weeks.find((k) => k.w === w.dataset.w), s = W.long.v; return show(`<h6>${ymd(w.dataset.w)}</h6>${Charts.row('', 'SPY', `${num(s.spy[i])} ${App.chg(100 * (s.spy[i] / s.spy[i - 1] - 1))}`)}${Charts.row('', $t('站上 50 日線'), `${num(s.p50[i], 0)}%`)}${q ? `<p>${App.txt(App.gist(q))}</p>` : ''}`, e) }

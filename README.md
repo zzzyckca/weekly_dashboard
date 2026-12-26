@@ -16,7 +16,7 @@ If another computer made the update, run `git pull` first, then refresh the page
 
 The menu at the top right switches between Chinese and English, and the browser remembers your choice.
 
-The overview has a daily chart with two tabs, SPY and QQQ, each with its key levels and a volume profile with VAH, POC and VAL. **Enlarge** opens the chart over the whole window: the left and right arrow keys change the week, and Esc closes it.
+The overview has a daily chart with two tabs, SPY and QQQ, each with its key levels and a volume profile with VAH, POC and VAL. Buttons choose one month to five years. Drag the chart to move it, click it and scroll to zoom (two fingers on a phone), and double-click to go back. The volume profile follows the days on screen. **Full screen** opens the chart over the whole window: the left and right arrow keys change the week, and Esc closes it.
 
 ### Update it
 
@@ -69,6 +69,7 @@ Edit `data/watchlist.json`. Names with `holding: true` get advice in the report;
 | `data/weeks/DATE.report.en.js` | The same analysis in English | Claude |
 | `assets/en.js` | English for the page's texts and ETF names | Only when a name is added |
 | `data/series.js` | Ten years of weekly and three years of daily history | `scan` |
+| `data/days.js` | Five years of SPY and QQQ day by day, with the volume at each price. Keep it: Yahoo only has fine detail for the last 60 days | `scan` |
 | `data/index.js` | One line per week | `scan` and `check` |
 | `data/names.js` | Company names by symbol | `scan` |
 | `data/universe.json` | The stock list of the last scan, used when Nasdaq cannot be reached | `scan` |
@@ -106,7 +107,7 @@ Every number is downloaded straight from the source. All free, with no account o
 
 | Source | What |
 | --- | --- |
-| Yahoo Finance | Daily prices of about 1,800 stocks, the ETFs and futures; hourly and five-minute bars of SPY and QQQ for the volume profile |
+| Yahoo Finance | Daily prices of about 1,800 stocks, the ETFs and futures; five years of SPY and QQQ, with hourly and five-minute bars for the volume profile |
 | Nasdaq | Stock list, market values, industries, Nasdaq 100 members |
 | State Street | S&P 500 members, sector ETF holdings and weights |
 | SEC | Revenue as the companies filed it |
@@ -131,7 +132,7 @@ Historical statistics and personal research notes, not investment advice.
 
 右上角的選單可以切換中文和英文，瀏覽器會記住你的選擇。
 
-總覽的日線圖有 SPY 和 QQQ 兩個分頁，各有關鍵價位和成交量分布，標明 VAH、POC、VAL。按「放大」，圖會鋪滿整個視窗：左右方向鍵換週，Esc 縮小。
+總覽的日線圖有 SPY 和 QQQ 兩個分頁，各有關鍵價位和成交量分布，標明 VAH、POC、VAL。按鈕可以選一個月到五年。拖動圖可以左右移，點一下圖再捲動可以縮放（手機用兩指），連點兩下還原。成交量分布會跟著圖上的日子重新計算。按「全螢幕」，圖會鋪滿整個視窗：左右方向鍵換週，Esc 退出。
 
 ### 更新
 
@@ -184,6 +185,7 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 | `data/weeks/日期.report.en.js` | 同一份分析的英文版 | Claude |
 | `assets/en.js` | 頁面文字和 ETF 名稱的英文 | 加新名稱才動 |
 | `data/series.js` | 十年每週、三年每日的長線數據 | `scan` |
+| `data/days.js` | SPY 和 QQQ 五年的每一天，連同每個價位的成交量。不要刪：Yahoo 只保留最近 60 天的細節 | `scan` |
 | `data/index.js` | 每週一行的目錄 | `scan` 和 `check` |
 | `data/names.js` | 股票代號對公司名 | `scan` |
 | `data/universe.json` | 上次掃描的股票名單，Nasdaq 連不上時沿用 | `scan` |
@@ -219,7 +221,7 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 
 | 來源 | 內容 |
 | --- | --- |
-| Yahoo Finance | 約 1,800 檔美股、ETF 和期貨的日線；SPY 和 QQQ 的小時線和五分鐘線，用來算成交量分布 |
+| Yahoo Finance | 約 1,800 檔美股、ETF 和期貨的日線；SPY 和 QQQ 五年的日線，連同小時線和五分鐘線，用來算成交量分布 |
 | Nasdaq | 股票名單、市值、行業、那斯達克 100 成分股 |
 | State Street | 標普 500 成分股、板塊 ETF 的持股和比重 |
 | 美國證監會（SEC） | 公司申報的營收 |

@@ -4,13 +4,14 @@ window.Charts = (() => {
   const f1 = (x) => Math.round(x * 10) / 10
 
   // ---- plumbing: a placeholder first, the drawing once it is on the page
-  /** draw(width, height) returns {svg, hover?(x, y) => {tip, mark?} | null}. */
-  C.put = (h, draw, label) => { const id = `ch${++seq}`; defs.set(id, { draw, h }); return `<div class="chart" id="${id}" style="height:${h}px" role="img" aria-label="${esc(label)}"></div>` }
-  const paint = (el) => {
-    const d = defs.get(el.id), W = Math.floor(el.clientWidth); if (!d || !W || d.W === W) return
-    d.W = W; const r = d.draw(W, d.h); d.hover = r.hover
-    el.innerHTML = `<svg width="${W}" height="${d.h}" viewBox="0 0 ${W} ${d.h}">${r.svg}<g class="hov"></g></svg>`
+  /** draw(width, height) returns {svg, hover?(x, y) => {tip, mark?} | null}. view: for a chart that can be moved through, the stretch it shows. */
+  C.put = (h, draw, label, view) => { const id = `ch${++seq}`; defs.set(id, { draw, h, view }); return `<div class="chart" id="${id}"${view ? ' data-view' : ''} style="height:${h}px" role="img" aria-label="${esc(label)}"></div>` }
+  const paint = (el, again) => {
+    const d = defs.get(el.id), W = Math.floor(el.clientWidth); if (!d || !W || (d.W === W && !again)) return
+    d.W = W; const r = d.draw(W, d.h), svg = `<svg width="${W}" height="${d.h}" viewBox="0 0 ${W} ${d.h}">${r.svg}<g class="hov"></g></svg>`, was = d.view && el.querySelector('svg'); d.hover = r.hover
+    if (was) was.outerHTML = svg; else { el.innerHTML = svg + (d.view ? '<div class="pad"></div>' : ''); if (d.view) el.onwheel = C.wheel } // the pad stays, so that a finger on it never loses what it touched
   }
+  C.redraw = (el) => paint(el, true)
   const seen = new ResizeObserver((es) => { for (const e of es) paint(e.target) })
   C.mount = (root) => root.querySelectorAll('.chart').forEach((el) => { paint(el); seen.observe(el) })
   /** Forget drawings that left the page. */
@@ -46,8 +47,6 @@ window.Charts = (() => {
     return q
   }
   const dot = (x, y, c, r = 4) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" style="fill:${c}" class="ring"/>`
-  /** A price with no more decimals than it has: 778, 733.5, 726.75. */
-  C.price = (p) => App.num(p, p % 1 ? (p * 2) % 1 ? 2 : 1 : 0)
   C.row = (c, n, v) => `<div class="tr">${c ? `<i style="background:${c}"></i>` : '<i></i>'}<span>${esc(n)}</span><b>${v}</b></div>`
 
   /**
@@ -84,43 +83,94 @@ window.Charts = (() => {
     } }
   }, label)
 
-  /**
-   * Candles with averages and price levels. levels: [{p, t, k}].
-   * vp: volume at price, {lo, step, v: share of each step, va: [VAL, POC, VAH], n: the stretch it covers}. It stands beside the candles, or behind them where there is no room.
-   */
-  C.candles = ({ d, o, h, l, c, lines = [], levels = [], H = 360, label, weekly, brief, vp }) => C.put(H, (W, H) => {
-    const slim = W < 620 && !brief, L = vp ? 44 : 34, R = levels.length ? (brief ? 92 : slim ? (vp ? 82 : 62) : 212) : 52, T = 10, B = 20, end = W - R, own = vp && !slim ? Math.round(Math.min(280, (end - L) * 0.18)) : 0, x1 = own ? end - own - 14 : end
-    const n = d.length, px = (i) => L + ((i + 0.5) * (x1 - L)) / n
+  /** Candles with averages and price levels. levels: [{p, t, k}] */
+  C.candles = ({ d, o, h, l, c, lines = [], levels = [], H = 360, label, weekly, brief }) => C.put(H, (W, H) => {
+    const slim = W < 620 && !brief, L = 34, R = levels.length ? (brief ? 92 : slim ? 62 : 212) : 52, T = 10, B = 20, n = d.length, px = (i) => L + ((i + 0.5) * (W - L - R)) / n
     let lo = Math.min(...l.filter((v) => !nil(v))), hi = Math.max(...h.filter((v) => !nil(v))); const near = levels.filter((x) => x.p > lo - (hi - lo) * 0.18 && x.p < hi + (hi - lo) * 0.18)
     lo = Math.min(lo, ...near.map((x) => x.p)); hi = Math.max(hi, ...near.map((x) => x.p)); const pad = (hi - lo) * 0.03; lo -= pad; hi += pad
-    const py = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), bw = Math.max(1.5, Math.min(9, ((x1 - L) / n) * 0.62)), tk = ticks(lo, hi, H > 480 ? 10 : 6), dp = dec(tk); let svg = ''
-    for (const v of tk) svg += `<line x1="${L}" x2="${end}" y1="${f1(py(v))}" y2="${f1(py(v))}" class="grid"/><text x="${L - 6}" y="${f1(py(v)) + 4}" class="ax" text-anchor="end">${App.num(v, dp)}</text>`
+    const py = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), bw = Math.max(1.5, Math.min(9, ((W - L - R) / n) * 0.62)), tk = ticks(lo, hi, 6), dp = dec(tk); let svg = ''
+    for (const v of tk) svg += `<line x1="${L}" x2="${W - R}" y1="${f1(py(v))}" y2="${f1(py(v))}" class="grid"/><text x="${L - 6}" y="${f1(py(v)) + 4}" class="ax" text-anchor="end">${App.num(v, dp)}</text>`
     for (const [i, t] of dateTicks(d, px, 40)) svg += `<text x="${f1(px(i))}" y="${H - 5}" class="ax" text-anchor="middle">${t}</text>`
+    for (let i = 0; i < n; i++) { if (nil(c[i])) continue; const up = c[i] >= o[i], a = py(Math.max(o[i], c[i])), b = py(Math.min(o[i], c[i])), X = f1(px(i)); svg += `<g class="${up ? 'cu' : 'cd'}"><line x1="${X}" x2="${X}" y1="${f1(py(h[i]))}" y2="${f1(py(l[i]))}"/><rect x="${f1(px(i) - bw / 2)}" width="${f1(bw)}" y="${f1(a)}" height="${f1(Math.max(1, b - a))}"/></g>` }
+    const clip = `cp${++seq}`; svg += `<clipPath id="${clip}"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath><g clip-path="url(#${clip})">${lines.map((s) => `<path d="${path(s.v, px, py)}" class="ln" style="stroke:${s.c};stroke-width:1.5"/>`).join('')}</g>`
+    for (const e of spread(near.map((x) => ({ y: py(x.p), x })), 17, T + 4, H - B)) {
+      const { p, t, k } = e.x, tone = k === 'stop' ? 'var(--down)' : k === 'add' ? 'var(--up)' : 'var(--ink3)', X = W - R
+      svg += `<line x1="${L}" x2="${X}" y1="${f1(e.y)}" y2="${f1(e.y)}" class="lv" style="stroke:${tone}"/><path d="M${X} ${f1(e.y)}L${X + 10} ${f1(e.ly)}" class="lead"/><text x="${X + 14}" y="${f1(e.ly + 4)}" class="lvt"><tspan class="b">${App.num(p, p % 1 ? 1 : 0)}</tspan>${slim ? '' : `<tspan dx="7">${esc(t)}</tspan>`}</text>`
+    }
+    const last = c.findLastIndex((v) => !nil(v)); if (!levels.length) svg += `<text x="${W - R + 6}" y="${f1(py(c[last])) + 4}" class="end halo">${App.num(c[last], 2)}</text>`
+    return { svg, hover: (mx) => {
+      const i = Math.max(0, Math.min(n - 1, Math.floor(((mx - L) * n) / (W - L - R)))); if (nil(c[i])) return null
+      const p = i ? c[i - 1] : null, X = f1(px(i)), r = (a, b) => C.row('', a, b)
+      return { mark: `<line x1="${X}" x2="${X}" y1="${T}" y2="${H - B}" class="cross"/>`, tip: `<h6>${App.ymd(d[i])}${weekly ? ` ${$t('當週')}` : $t('（{0}）', App.weekday(d[i]))}</h6>${r($t('收'), `${App.num(c[i])} ${p ? App.chg(100 * (c[i] / p - 1)) : ''}`)}${r($t('高'), App.num(h[i]))}${r($t('低'), App.num(l[i]))}${lines.filter((s) => !nil(s.v[i])).map((s) => C.row(s.c, s.n, App.num(s.v[i]))).join('')}` }
+    } }
+  }, label)
+
+  // ---- the daily chart: candles to move through, with averages, price levels and the volume at each price ---------------------------------
+
+  const WEEK = new WeakMap(), weeksOf = (rows) => { let w = WEEK.get(rows); if (!w) WEEK.set(rows, (w = rows.map((r) => Math.floor((Date.parse(r[0]) / 864e5 + 3) / 7)))); return w }
+  /** The days from i0 to i1 as candles, [first day, last day, open, high, low, close]: one for each day, or one for each week. */
+  const candles = (rows, i0, i1, weekly) => {
+    if (!weekly) return rows.slice(i0, i1).map((r, k) => [i0 + k, i0 + k, ...r.slice(1, 5)])
+    const w = weeksOf(rows), out = []; while (i0 > 0 && w[i0 - 1] === w[i0]) i0--; while (i1 < rows.length && w[i1] === w[i1 - 1]) i1++
+    for (let i = i0; i < i1; i++) { const r = rows[i], q = out.at(-1); if (q && w[q[0]] === w[i]) { q[1] = i; q[3] = Math.max(q[3], r[2]); q[4] = Math.min(q[4], r[3]); q[5] = r[4] } else out.push([i, i, ...r.slice(1, 5)]) }
+    return out
+  }
+  /** Marks along the days on screen, as fine as there is room for: days, weeks, months, or only some of the months. */
+  const dayTicks = (rows, i0, i1, px, gap) => {
+    const w = weeksOf(rows), month = (i) => rows[i][0].slice(0, 7), name = (d) => (d.slice(5, 7) === '01' ? d.slice(0, 4) : App.month(+d.slice(5, 7)))
+    for (const [test, text] of [[() => true, App.md], [(i) => w[i] !== w[i - 1], App.md], ...[1, 2, 3, 6, 12].map((s) => [(i) => month(i) !== month(i - 1) && (+month(i).slice(5) - 1) % s === 0, name])]) {
+      const l = []; for (let i = Math.max(1, i0); i < i1; i++) if (test(i)) l.push([i, text(rows[i][0])])
+      if (l.length > 1 && l.every((t, k) => !k || px(t[0]) - px(l[k - 1][0]) >= gap)) return l
+    }
+    return []
+  }
+  /** A price with no more decimals than it has: 778, 733.5, 726.75. */
+  C.price = (p) => App.num(p, p % 1 ? (p * 2) % 1 ? 2 : 1 : 0)
+
+  /**
+   * rows: every day there is (the layout is in volume.js). view: {a, b, n}, the stretch on screen, counted in days; fractions while it moves.
+   * lines: [{n, v: a value per day, c}]. levels: [{p, t, k}]. profile(): what Volume.at gives for the days that count, plus n, their name.
+   * The profile stands beside the candles, or behind them where there is no room.
+   */
+  C.days = ({ rows, view, lines, levels, profile, H, label }) => C.put(H, (W, H) => {
+    const { a, b } = view, vp = profile(), slim = W < 620, L = 44, T = 10, B = 20, end = W - (slim ? 82 : 212), own = vp && !slim ? Math.round(Math.min(280, (end - L) * 0.18)) : 0, x1 = own ? end - own - 14 : end
+    const each = (x1 - L) / (b - a), px = (i) => L + (i + 0.5 - a) * each, i0 = Math.max(0, Math.floor(a)), i1 = Math.min(rows.length, Math.ceil(b)), weekly = each < 1.7, list = candles(rows, i0, i1, weekly), seen = rows.slice(Math.round(a), Math.max(Math.round(a) + 1, Math.round(b))); view.left = L; view.right = x1
+    let lo = Math.min(...seen.map((r) => r[3])), hi = Math.max(...seen.map((r) => r[2])); const near = levels.filter((x) => x.p > lo - (hi - lo) * 0.18 && x.p < hi + (hi - lo) * 0.18)
+    lo = Math.min(lo, ...near.map((x) => x.p)); hi = Math.max(hi, ...near.map((x) => x.p)); const pad = (hi - lo) * 0.03; lo -= pad; hi += pad
+    const py = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), tk = ticks(lo, hi, H > 480 ? 10 : 6), dp = dec(tk), clip = `cp${++seq}`; let svg = ''
+    for (const v of tk) svg += `<line x1="${L}" x2="${end}" y1="${f1(py(v))}" y2="${f1(py(v))}" class="grid"/><text x="${L - 6}" y="${f1(py(v)) + 4}" class="ax" text-anchor="end">${App.num(v, dp)}</text>`
+    for (const [i, t] of dayTicks(rows, i0, i1, px, 46)) if (px(i) > L + 8 && px(i) < x1) svg += `<text x="${f1(px(i))}" y="${H - 5}" class="ax" text-anchor="middle">${t}</text>`
+    svg += `<clipPath id="${clip}"><rect x="${L}" y="${T}" width="${x1 - L}" height="${H - T - B}"/></clipPath><clipPath id="${clip}v"><rect x="${L}" y="${T}" width="${end - L}" height="${H - T - B}"/></clipPath>`
     // volume at price: one bar per step, its foot on the right edge; the value area stronger, the fullest step strongest
     const [val, poc, vah] = vp?.va ?? [], most = vp && Math.max(...vp.v), long = own || (x1 - L) * 0.4, row = (p) => Math.floor((p - vp.lo) / vp.step + 1e-6), kind = (i) => (i === row(poc) ? 'poc' : i >= row(val) && i < row(vah) ? 'in' : 'out')
     if (vp) {
       const edge = (i) => Math.round(py(vp.lo + i * vp.step)), gap = py(0) - py(vp.step) > 4 ? 1 : 0, bars = { out: '', in: '', poc: '' }; vp.v.forEach((v, i) => { const w = (long * v) / most, y = edge(i + 1); if (w >= 0.5) bars[kind(i)] += `M${end} ${y}h${f1(-w)}V${Math.max(y + 1, edge(i) - gap)}H${end}z` }) // whole pixels, so that no hairline shows between two steps
-      svg += `<g class="vp${own ? '' : ' under'}">${Object.entries(bars).map(([k, q]) => `<path d="${q}" class="${k}"/>`).join('')}</g>`
+      svg += `<g class="vp${own ? '' : ' under'}" clip-path="url(#${clip}v)">${Object.entries(bars).map(([k, q]) => `<path d="${q}" class="${k}"/>`).join('')}</g>`
     }
-    for (let i = 0; i < n; i++) { if (nil(c[i])) continue; const up = c[i] >= o[i], a = py(Math.max(o[i], c[i])), b = py(Math.min(o[i], c[i])), X = f1(px(i)); svg += `<g class="${up ? 'cu' : 'cd'}"><line x1="${X}" x2="${X}" y1="${f1(py(h[i]))}" y2="${f1(py(l[i]))}"/><rect x="${f1(px(i) - bw / 2)}" width="${f1(bw)}" y="${f1(a)}" height="${f1(Math.max(1, b - a))}"/></g>` }
-    const clip = `cp${++seq}`; svg += `<clipPath id="${clip}"><rect x="${L}" y="${T}" width="${x1 - L}" height="${H - T - B}"/></clipPath><g clip-path="url(#${clip})">${lines.map((s) => `<path d="${path(s.v, px, py)}" class="ln" style="stroke:${s.c};stroke-width:1.5"/>`).join('')}</g>`
-    const marks = vp ? [{ p: vah, t: 'VAH', k: 'va' }, { p: poc, t: 'POC', k: 'va' }, { p: val, t: 'VAL', k: 'va' }] : []
+    svg += `<g clip-path="url(#${clip})">${list.map(([p, q, o, h, l, c]) => { const up = c >= o, y = py(Math.max(o, c)), z = py(Math.min(o, c)), m = px((p + q) / 2), X = f1(m), w = Math.max(1.5, Math.min(14, (q - p + 1) * each * 0.62)); return `<g class="${up ? 'cu' : 'cd'}"><line x1="${X}" x2="${X}" y1="${f1(py(h))}" y2="${f1(py(l))}"/><rect x="${f1(m - w / 2)}" width="${f1(w)}" y="${f1(y)}" height="${f1(Math.max(1, z - y))}"/></g>` }).join('')}
+      ${lines.map((s) => { let q = '', on = false; for (let i = Math.max(0, i0 - 1); i < Math.min(rows.length, i1 + 1); i++) { if (nil(s.v[i])) { on = false; continue } q += `${on ? 'L' : 'M'}${f1(px(i))} ${f1(py(s.v[i]))}`; on = true } return `<path d="${q}" class="ln" style="stroke:${s.c};stroke-width:1.5"/>` }).join('')}</g>`
+    const marks = vp ? [{ p: vah, t: 'VAH', k: 'va' }, { p: poc, t: 'POC', k: 'va' }, { p: val, t: 'VAL', k: 'va' }].filter((x) => x.p >= lo && x.p <= hi) : []
     for (const e of spread([...near, ...marks].map((x) => ({ y: py(x.p), x })), 17, T + 4, H - B)) {
-      const { p, t, k } = e.x, va = k === 'va', tone = va ? 'var(--accent)' : k === 'stop' ? 'var(--down)' : k === 'add' ? 'var(--up)' : 'var(--ink3)', X = end
-      svg += `<line x1="${L}" x2="${X}" y1="${f1(e.y)}" y2="${f1(e.y)}" class="lv${va ? ' va' : ''}" style="stroke:${tone}"/><path d="M${X} ${f1(e.y)}L${X + 10} ${f1(e.ly)}" class="lead"/><text x="${X + 14}" y="${f1(e.ly + 4)}" class="lvt${va ? ' va' : ''}"><tspan class="b">${va ? C.price(p) : App.num(p, p % 1 ? 1 : 0)}</tspan>${slim && !va ? '' : `<tspan dx="${slim ? 4 : 7}">${esc(t)}</tspan>`}</text>`
+      const { p, t, k } = e.x, va = k === 'va', tone = va ? 'var(--accent)' : k === 'stop' ? 'var(--down)' : k === 'add' ? 'var(--up)' : 'var(--ink3)'
+      svg += `<line x1="${L}" x2="${end}" y1="${f1(e.y)}" y2="${f1(e.y)}" class="lv${va ? ' va' : ''}" style="stroke:${tone}"/><path d="M${end} ${f1(e.y)}L${end + 10} ${f1(e.ly)}" class="lead"/><text x="${end + 14}" y="${f1(e.ly + 4)}" class="lvt${va ? ' va' : ''}"><tspan class="b">${va ? C.price(p) : App.num(p, p % 1 ? 1 : 0)}</tspan>${slim && !va ? '' : `<tspan dx="${slim ? 4 : 7}">${esc(t)}</tspan>`}</text>`
     }
-    const last = c.findLastIndex((v) => !nil(v)); if (!levels.length) svg += `<text x="${end + 6}" y="${f1(py(c[last])) + 4}" class="end halo">${App.num(c[last], 2)}</text>`
     return { svg, hover: (mx, my) => {
-      const at = vp && my > T && my < H - B ? lo + (1 - (my - T) / (H - T - B)) * (hi - lo) : null, across = nil(at) ? '' : `<line x1="${L}" x2="${end}" y1="${f1(my)}" y2="${f1(my)}" class="cross"/><rect x="0" y="${f1(my - 9)}" width="${L - 3}" height="18" rx="3" class="tag"/><text x="${L - 6}" y="${f1(my + 4)}" class="tagt" text-anchor="end">${App.num(at, 1)}</text>`
+      const at = my > T && my < H - B ? lo + (1 - (my - T) / (H - T - B)) * (hi - lo) : null, across = nil(at) ? '' : `<line x1="${L}" x2="${end}" y1="${f1(my)}" y2="${f1(my)}" class="cross"/><rect x="0" y="${f1(my - 9)}" width="${L - 3}" height="18" rx="3" class="tag"/><text x="${L - 6}" y="${f1(my + 4)}" class="tagt" text-anchor="end">${App.num(at, 1)}</text>`
       if (vp && mx > x1 + 6) {
-        const i = nil(at) ? -1 : row(at); if (!vp.v[i]) return { mark: across, tip: null }; const a = vp.lo + i * vp.step
-        return { mark: across, tip: `<h6>${$t('{0} 至 {1}', C.price(a), C.price(a + vp.step))}</h6><p>${$t('占{0}成交 {1}%', vp.n, App.num(vp.v[i] / 100, 1))}</p><p>${{ poc: $t('POC，成交最多的價位'), in: $t('價值區內'), out: $t('價值區外') }[kind(i)]}</p>` }
+        const i = nil(at) ? -1 : row(at); if (!vp.v[i]) return { mark: across, tip: null }; const p = vp.lo + i * vp.step
+        return { mark: across, tip: `<h6>${$t('{0} 至 {1}', C.price(p), C.price(p + vp.step))}</h6><p>${$t('占{0}成交 {1}%', vp.n, App.num((100 * vp.v[i]) / vp.all, 1))}</p><p>${{ poc: $t('POC，成交最多的價位'), in: $t('價值區內'), out: $t('價值區外') }[kind(i)]}</p>` }
       }
-      const i = Math.max(0, Math.min(n - 1, Math.floor(((mx - L) * n) / (x1 - L)))); if (nil(c[i])) return null
-      const p = i ? c[i - 1] : null, X = f1(px(i)), r = (a, b) => C.row('', a, b)
-      return { mark: `<line x1="${X}" x2="${X}" y1="${T}" y2="${H - B}" class="cross"/>${across}`, tip: `<h6>${App.ymd(d[i])}${weekly ? ` ${$t('當週')}` : $t('（{0}）', App.weekday(d[i]))}</h6>${r($t('收'), `${App.num(c[i])} ${p ? App.chg(100 * (c[i] / p - 1)) : ''}`)}${r($t('高'), App.num(h[i]))}${r($t('低'), App.num(l[i]))}${lines.filter((s) => !nil(s.v[i])).map((s) => C.row(s.c, s.n, App.num(s.v[i]))).join('')}` }
+      const d = Math.max(i0, Math.min(i1 - 1, Math.floor(a + (mx - L) / each))), q = list.find((c) => c[0] <= d && d <= c[1]); if (!q) return null
+      const [p, z, , h, l, c] = q, was = rows[p - 1]?.[4], X = f1(px((p + z) / 2)), r = (n, v) => C.row('', n, v)
+      return { mark: `<line x1="${X}" x2="${X}" y1="${T}" y2="${H - B}" class="cross"/>${across}`, tip: `<h6>${App.ymd(rows[z][0])}${weekly ? ` ${$t('當週')}` : $t('（{0}）', App.weekday(rows[z][0]))}</h6>${r($t('收'), `${App.num(c)} ${was ? App.chg(100 * (c / was - 1)) : ''}`)}${r($t('高'), App.num(h))}${r($t('低'), App.num(l))}${lines.filter((s) => !nil(s.v[z])).map((s) => C.row(s.c, s.n, App.num(s.v[z]))).join('')}` }
     } }
-  }, label)
+  }, label, view)
+  /** Moves what such a chart shows: `by` pixels to the side, and `zoom` times as many days around the point x. Says whether anything changed. */
+  C.move = (el, { by = 0, zoom = 1, x = 0 }) => {
+    const v = defs.get(el.id)?.view; if (!v) return false
+    const wide = v.right - v.left, len = v.b - v.a, to = Math.min(v.n, Math.max(10, len * zoom)), f = Math.max(0, Math.min(1, (x - v.left) / wide)), a = Math.max(0, Math.min(v.n - to, v.a + f * (len - to) - (by * len) / wide)); if (Math.abs(a - v.a) + Math.abs(to - len) < 1e-6) return false
+    v.a = a; v.b = a + to; v.free = true; return true
+  }
 
   /** Rotation map. pts: [{s, n, p: [[ratio, momentum], ...]}], oldest first. Picked ones show their whole trail, the others the last `tail` points. */
   C.rrg = ({ pts: given, dates, h = 460, label, pick, tail = 5 }) => C.put(h, (W, H) => {
