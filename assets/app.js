@@ -44,13 +44,19 @@
   const draw = (keep) => {
     const y = scrollY, page = $('#page'); App.live = {}; App.inner = {}; hide()
     try { page.innerHTML = cur.S ? warn(cur) + App.tabs[cur.tab](cur) : warn(cur) + `<p class="none">${$t('找不到 {0} 的數字。執行 node scripts/weekly.mjs scan --week={1} 可以補算。', ymd(cur.w), cur.w)}</p>` } catch (e) { console.error(e); page.innerHTML = `<p class="alert">${$t('這一頁畫不出來：{0}', esc(e.message))}</p>` }
-    Charts.mount(page); Charts.sweep(); shell(); document.title = $t('{0}，{1}｜美股週報', TABS().find((t) => t[0] === cur.tab)[1], ymd(cur.w)); scrollTo(0, keep ? y : Math.min(y, page.offsetTop - $('#tabs').offsetHeight))
+    Charts.mount(page); Charts.sweep(); if (App.zoom) fill(); shell(); document.title = $t('{0}，{1}｜美股週報', TABS().find((t) => t[0] === cur.tab)[1], ymd(cur.w)); scrollTo(0, keep ? y : Math.min(y, page.offsetTop - $('#tabs').offsetHeight))
   }
   const route = async () => {
     const mine = ++turn, ws = W.toc.weeks, [a, b] = location.hash.slice(1).split('/'), i = Math.max(0, ws.some((q) => q.w === a) ? ws.findIndex((q) => q.w === a) : ws.length - 1), e = ws[i], pe = ws[i - 1], tab = App.tabs[b] ? b : 'overview'
-    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, tab === 'rotation' && e.stocks ? stocks(e.w) : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return
+    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, tab === 'rotation' && e.stocks ? stocks(e.w) : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
     cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: report(now), PS: old.scan, PR: report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
   }
+
+  /** The SPY chart over the whole window, and back. App.zoom is the height it gets, or 0. */
+  let back = 0
+  const zoom = (on) => { if (on) back = scrollY; App.zoom = on ? innerHeight : 0; document.documentElement.classList.toggle('zoom', on) }
+  const fill = () => { const box = $('[data-live="spy"]'), h = box && Math.round(innerHeight - box.querySelector('.hang').getBoundingClientRect().top - 12); if (box && h !== App.zoom) { App.zoom = h; box.innerHTML = App.live.spy(); Charts.mount(box); Charts.sweep() } }
+  addEventListener('resize', () => { if (App.zoom) fill() })
 
   // ---- clicks
   const again = (el) => { const id = el.dataset.liveOf, box = id && document.querySelector(`[data-live="${id}"]`); if (box) { box.innerHTML = App.live[id](); Charts.mount(box); Charts.sweep() } else draw(true) }
@@ -61,6 +67,7 @@
     else if (d.ui) { App.set(d.ui, d.v); again(el) }
     else if (d.sort) { App.set(`sort-${d.sort}`, [+d.i, +d.dir]); again(el) }
     else if (d.open) { App.toggle(el); hide() }
+    else if (d.zoom !== undefined) { zoom(!App.zoom); draw(true); if (!App.zoom) scrollTo(0, back); $('[data-zoom]').focus({ preventScroll: true }) }
     else if (d.rest !== undefined) { el.closest('.in').classList.add('full'); hide() }
     else if (d.more) { App.set(`more-${d.more}`, +d.n); again(el) }
     else if (d.pick) { const p = App.ui('rpick', []); App.set('rpick', p.includes(d.pick) ? p.filter((s) => s !== d.pick) : [...p, d.pick]); draw(true) }
@@ -75,7 +82,7 @@
     else if (el.tagName === 'SELECT' && el.dataset.ui) { App.set(el.dataset.ui, el.value); again(el) }
   })
   document.addEventListener('input', (ev) => { const el = ev.target; if (el.type !== 'search') return; App.set(el.dataset.ui, el.value); const at = el.selectionStart; again(el); const n = document.querySelector(`input[data-ui="${el.dataset.ui}"]`); n.focus(); n.setSelectionRange(at, at) })
-  document.addEventListener('keydown', (ev) => { if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const b = $(ev.key === 'ArrowLeft' ? '#when button:first-of-type' : ev.key === 'ArrowRight' ? '#when button:last-of-type' : '#none'); if (b && !b.disabled) { ev.preventDefault(); b.click() } })
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && App.zoom) return $('[data-zoom]').click(); if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const b = $(ev.key === 'ArrowLeft' ? '#when button:first-of-type' : ev.key === 'ArrowRight' ? '#when button:last-of-type' : '#none'); if (b && !b.disabled) { ev.preventDefault(); b.click() } })
   // charts inside a closed row have no width yet
   document.addEventListener('toggle', (ev) => { if (ev.target.open) Charts.mount(ev.target) }, true)
 

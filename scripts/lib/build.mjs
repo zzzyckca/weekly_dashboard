@@ -21,15 +21,16 @@ const weekEnds = (ix) => { const ends = []; ix.forEach((d, i) => { const f = C.f
 /**
  * One place for everything that was downloaded, on SPY's calendar.
  * list: [{s, name, sector, industry, cap, liquid}]. members: [[symbol, index, from, to, GICS sector]]. revenue: Map symbol -> {yoy, q}
+ * inside: SPY's bars within the day, {hours, fives}, each a Map day -> [[high, low, volume], ...] or null
  */
-export const prepare = ({ bars, list, members, revenue, etf, long, config, names, etfList, watch }) => {
+export const prepare = ({ bars, list, members, revenue, etf, long, config, names, etfList, watch, inside }) => {
   const ix = bars.get('SPY').d, info = new Map(), zh = (e) => names[e] ?? e
   for (const r of list) info.set(r.s, { name: shortName(r.name), sector: r.sector, cap: r.cap, liquid: r.liquid, industry: zh(r.industry || 'Uncategorized') })
   for (const [k, , , , sector] of members) if (sector) info.set(k, { name: k, cap: 0, liquid: false, ...info.get(k), sector })
   const themes = [...Object.entries(config.themes), ['半導體（全部）', [...info].filter(([, i]) => i.industry === zh('Semiconductors')).map(([k]) => k)]]
   const mk = C.buildMarket({ bars, ix, members: members.map(([symbol, index, from, to]) => ({ symbol, index, from, to })), info, themes, revenue: (k) => revenue.get(k) })
   const all = new Map([...etf, ...long, ...bars]); for (const e of etfList) if (e.y && all.has(e.y)) all.set(e.s, all.get(e.y))
-  return { ix, ends: weekEnds(ix), decade: weekEnds(long.get('^GSPC')?.d ?? ix).map((e) => e[0]), mk, all, etfList, watch, info, cache: new Map() }
+  return { ix, ends: weekEnds(ix), decade: weekEnds(long.get('^GSPC')?.d ?? ix).map((e) => e[0]), mk, all, etfList, watch, info, inside, cache: new Map() }
 }
 const aligned = (ctx, s) => { if (!ctx.cache.has(s)) ctx.cache.set(s, ctx.all.has(s) ? C.align(ctx.all.get(s), ctx.ix) : null); return ctx.cache.get(s) }
 /** Last value on or before a day in [[day, value], ...] (sorted). */
@@ -58,6 +59,21 @@ export const checks = (ctx, i, hy) => {
   return out
 }
 
+// ---- SPY's volume at price ------------------------------------------------------------------------------------
+
+/**
+ * m6: the 130 days of the price chart, from hourly bars. A day without them counts as one bar from its low to its high.
+ * w4, w1: these four weeks and this week, from five-minute bars. Over so few days an hourly bar is too coarse, so without them the stretch is left out.
+ * w0: last week's value area alone, to see which way value moved.
+ */
+export const volumeWeek = ({ ix, ends, inside }, spy, i, n) => {
+  const t = ends[i][1], after = (k) => ends[i - k][1] + 1, unit = 2 ** Math.round(Math.log2(spy.c[t] / 740)) // a dollar at today's prices
+  const whole = (d, bars) => { const l = bars?.get(ix[d]); return l && !(l.reduce((s, b) => s + b[2], 0) < 0.4 * spy.v[d]) ? l : null } // Yahoo sometimes has only a part of a day
+  const add = (a, b, bars, step, spare) => { const days = []; for (let d = a; d <= b; d++) days.push(whole(d, bars) ?? (spare ? [[spy.h[d], spy.l[d], spy.v[d]]] : null)); return days.includes(null) ? undefined : { from: ix[a], to: ix[b], ...C.volumeAt(days, step) } }
+  const { from, to, va } = add(after(2), after(1) - 1, inside?.fives, unit / 2) ?? {}
+  return { m6: add(t - n + 1, t, inside?.hours, unit, true), w4: add(after(4), t, inside?.fives, unit / 2), w1: add(after(1), t, inside?.fives, unit / 2), w0: va && { from, to, va } }
+}
+
 // ---- one week ------------------------------------------------------------------------------------------------
 
 export const scanWeek = (ctx, friday, { hy, ig, yields, late = [] } = {}) => {
@@ -80,7 +96,7 @@ export const scanWeek = (ctx, friday, { hy, ig, yields, late = [] } = {}) => {
   return {
     asof: ix[t], days, prev: ix[w1], ...M, late: [...new Set([...late, ...etfs.late])],
     checks: checks(ctx, i, hy), etfs: etfs.rows, rrg: { d: we.slice(-8).map((q) => ix[q]), s: etfs.rrg }, tick,
-    spyD: { d: ix.slice(from, t + 1), o: cut(spy.o), h: cut(spy.h), l: cut(spy.l), c: cut(spy.c), m20: cut(m20), m50: cut(m50), m200: cut(m200) },
+    spyD: { d: ix.slice(from, t + 1), o: cut(spy.o), h: cut(spy.h), l: cut(spy.l), c: cut(spy.c), m20: cut(m20), m50: cut(m50), m200: cut(m200) }, vp: volumeWeek(ctx, spy, i, n),
     vol: r2(vol / days.length / (base / 50)), read, wk: { vix: line('^VIX'), y10: list(yields?.y10), y2: list(yields?.y2), hy: list(hy) },
   }
 }

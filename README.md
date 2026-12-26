@@ -16,6 +16,8 @@ If another computer made the update, run `git pull` first, then refresh the page
 
 The menu at the top right switches between Chinese and English, and the browser remembers your choice.
 
+The SPY chart on the overview has a volume profile with VAH, POC and VAL. **Enlarge** opens the chart over the whole window: the left and right arrow keys change the week, and Esc closes it.
+
 ### Update it
 
 Every Saturday or Sunday, open Claude Code in this folder and run:
@@ -104,7 +106,7 @@ Every number is downloaded straight from the source. All free, with no account o
 
 | Source | What |
 | --- | --- |
-| Yahoo Finance | Daily prices of about 1,800 stocks, the ETFs and futures |
+| Yahoo Finance | Daily prices of about 1,800 stocks, the ETFs and futures; SPY's hourly and five-minute bars for the volume profile |
 | Nasdaq | Stock list, market values, industries, Nasdaq 100 members |
 | State Street | S&P 500 members, sector ETF holdings and weights |
 | SEC | Revenue as the companies filed it |
@@ -128,6 +130,8 @@ Historical statistics and personal research notes, not investment advice.
 其他電腦更新了，就先 `git pull`，再重新整理頁面。
 
 右上角的選單可以切換中文和英文，瀏覽器會記住你的選擇。
+
+總覽的 SPY 圖有成交量分布，標明 VAH、POC、VAL。按「放大」，圖會鋪滿整個視窗：左右方向鍵換週，Esc 縮小。
 
 ### 更新
 
@@ -215,7 +219,7 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 
 | 來源 | 內容 |
 | --- | --- |
-| Yahoo Finance | 約 1,800 檔美股、ETF 和期貨的日線 |
+| Yahoo Finance | 約 1,800 檔美股、ETF 和期貨的日線；SPY 的小時線和五分鐘線，用來算成交量分布 |
 | Nasdaq | 股票名單、市值、行業、那斯達克 100 成分股 |
 | State Street | 標普 500 成分股、板塊 ETF 的持股和比重 |
 | 美國證監會（SEC） | 公司申報的營收 |
