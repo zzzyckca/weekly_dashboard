@@ -1,4 +1,4 @@
-/* Colours. Green and red mean up and down, and blue carries the data. The averages of a price have colours of their own, the same in every chart: 50 days green, 30 weeks orange, 200 days purple. */
+/* Colours. Green and red mean up and down, and blue carries the data. The averages of a price have colours of their own, the same in every chart: 10 days black (white in the dark), 50 days green, 30 weeks orange, 200 days purple. */
 :root {
   color-scheme: light;
   --bg: #f7f9fb; --lift: #ffffff; --ink: #17222f; --ink2: #55636f; --ink3: #8693a0; --line: #d9e0e7; --hair: #e8edf2;
@@ -6,7 +6,7 @@
   --top: #ffffff; --rim: #c3ced9; --box: #f3f6f9; --few: #e3eaf2; --many: #3a89e6; --spy: #17222f; --halo: #ffffff;
   --up: #0a7a3e; --down: #c0322f; --warn: #8f5b00; --upbg: #e2f3e9; --downbg: #fbe8e6; --warnbg: #fbf0dc;
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --heat: #1757ac; --warm: #c8541a; --onheat: #ffffff;
-  --ma50: #46a52a; --ma200: #7722c0; --wk30: #ea7410;
+  --ma10: #10161d; --ma50: #46a52a; --ma200: #7722c0; --wk30: #ea7410;
   --ph1: #0a7a3e; --ph2: #b87a08; --ph3: #c0322f;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -16,7 +16,7 @@
   --top: #0a121d; --rim: #33475f; --box: #14253a; --few: #13233a; --many: #3f97f2; --spy: #ffffff; --halo: #0d1a2b;
   --up: #45c281; --down: #f27a74; --warn: #e2aa4c; --upbg: #12352a; --downbg: #3b2127; --warnbg: #362b14;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --heat: #338ced; --warm: #e76624; --onheat: #ffffff;
-  --ma50: #7be03a; --ma200: #d092fc; --wk30: #f1900d;
+  --ma10: #ffffff; --ma50: #7be03a; --ma200: #d092fc; --wk30: #f1900d;
   --ph1: #1e8f55; --ph2: #a87417; --ph3: #c94a45;
 } }
 :root[data-theme="dark"] {
@@ -26,7 +26,7 @@
   --top: #0a121d; --rim: #33475f; --box: #14253a; --few: #13233a; --many: #3f97f2; --spy: #ffffff; --halo: #0d1a2b;
   --up: #45c281; --down: #f27a74; --warn: #e2aa4c; --upbg: #12352a; --downbg: #3b2127; --warnbg: #362b14;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --heat: #338ced; --warm: #e76624; --onheat: #ffffff;
-  --ma50: #7be03a; --ma200: #d092fc; --wk30: #f1900d;
+  --ma10: #ffffff; --ma50: #7be03a; --ma200: #d092fc; --wk30: #f1900d;
   --ph1: #1e8f55; --ph2: #a87417; --ph3: #c94a45;
 }
 
@@ -142,6 +142,15 @@ th button { border: 0; background: none; padding: 0; font-weight: inherit } th b
 html.zoom { overflow: hidden } .zoom [data-live="day"] { position: fixed; inset: 0; z-index: 15; padding: 12px 28px; background: var(--bg) } .zoom .hang { margin-right: 0 } .zoom [data-live="dayT"] { display: none } .zoom .chart { touch-action: none }
 .pad { position: absolute; inset: 0; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none } .drag .pad { cursor: grabbing } .armed .pad { box-shadow: inset 0 0 0 1px var(--line) }
 @media (hover: none) { .byhand { display: inline } .bymouse { display: none } }
+/* a trade plan: what there is to win and to lose after the last day, a tag for each price, and the grips to drag them by */
+.pl .win { fill: var(--up); opacity: .13 } .pl .lose { fill: var(--down); opacity: .17 }
+.tk line { stroke-width: 1.5 } .tk .far { stroke-width: 1; stroke-dasharray: 2 4; opacity: .7 } .tk.buy line { stroke: var(--ink) } .tk.sl line { stroke: var(--down) } .tk:is(.t1, .t2) line { stroke: var(--up) }
+.tk.buy rect { fill: var(--ink) } .tk.sl rect { fill: var(--downbg) } .tk:is(.t1, .t2) rect { fill: var(--upbg) } .chart .tk text { font-size: 13px } .chart .tk .b { font-weight: 600 } .chart .tk.buy text { fill: var(--bg) } .chart .tk.sl text { fill: var(--down) } .chart .tk:is(.t1, .t2) text { fill: var(--up) }
+.grip { position: absolute; cursor: ns-resize; touch-action: none; border-radius: 3px } .grip:hover { box-shadow: 0 0 0 1px var(--ink3) } .pull .grip { box-shadow: none } .pull, .pull .pad { cursor: ns-resize }
+.lgb { border: 0; background: none; padding: 0; font-size: 13px; color: var(--ink); display: inline-flex; align-items: center; gap: 6px } .legend .lgb .ck { width: 13px; height: 13px; margin: 0 }
+.plan { margin-top: 14px; border-top: 2px solid var(--ink); padding-top: 10px } .ph0 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px } .ph0 .pick { gap: 6px 8px } .rules { display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: 13.5px; margin-left: auto } .rules .ck { width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px }
+.pf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 22px; margin: 10px 0 8px } .pf label { display: grid; align-content: start; font-size: 13px; color: var(--ink2) } .pf input { width: 100%; min-width: 0; font-size: 17px; font-weight: 600; line-height: 1.5; color: var(--ink); background: var(--lift); border: 1px solid var(--line); border-left: 3px solid var(--ink3); border-radius: 3px; padding: 2px 9px } .pf b { font-size: 13px; font-weight: 500; color: var(--ink); min-height: 1.7em; margin-top: 1px } .pf small { font-size: 12.5px; line-height: 1.55; text-wrap: pretty } .pf .buy input { border-left-color: var(--ink) } .pf .sl input { border-left-color: var(--down) } .pf :is(.t1, .t2) input { border-left-color: var(--up) } .pf .own { background: var(--tint) } .pf [aria-invalid] { border-color: var(--down) } .pf [aria-invalid] + b { color: var(--down) }
+.plan .st { font-size: 14px; margin-top: 8px } .plan .link { margin-left: 10px; padding: 0 } .plan .fine { max-width: none; margin-top: 4px }
 /* volume at price: the value area, what lies outside it, and the fullest step */
 :root { --vpin: color-mix(in oklab, var(--accent) 52%, var(--bg)); --vpout: color-mix(in oklab, var(--accent) 22%, var(--bg)) }
 .vp .in { fill: var(--vpin) } .vp .out { fill: var(--vpout) } .vp .poc { fill: var(--accent) } .vp.under { opacity: .6 }
@@ -174,7 +183,7 @@ footer { padding-bottom: 50px !important; font-size: 13.5px; color: var(--ink2) 
 #card { width: min(1240px, 100vw - 40px); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); overscroll-behavior: contain; outline: 0 } #card::backdrop { background: rgb(6 12 20 / .62) } html:has(#card[open]) { overflow: hidden; scrollbar-gutter: stable }
 #card header { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 30px; align-items: center; padding: 13px 24px 11px; background: var(--bg); border-bottom: 1px solid var(--line) } #card h2 { grid-area: 1 / 1; font-size: 24px; line-height: 1.3 } #card h2 span { font-size: 15px; font-weight: 400; color: var(--ink2); margin-left: 4px } #card header .dimt { grid-area: 2 / 1; font-size: 13.5px } .nm2 { display: none } #card .px { grid-area: 1 / 2 / 3; font-size: 16px } #card .px b { font-size: 25px; margin-right: 6px }
 .step { grid-area: 1 / 3 / 3; display: flex; align-items: center; gap: 6px } .step span { min-width: 66px; text-align: center; color: var(--ink2); font-size: 13.5px } .step button { height: 34px; min-width: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: none; font-size: 14px; line-height: 1 } .step button[aria-label] { font-size: 21px; padding: 0 0 3px } .step button:not(:disabled):hover { background: var(--hair) } .step button:last-child { margin-left: 10px }
-.cardin { padding: 10px 24px 24px } .cardin .day2 { margin: 0 0 6px } .cardin .day { margin-bottom: 8px } .cardin .day .zoomb { margin-left: auto } #card.tall { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0 } #card.tall :is(.why2, .nums) { display: none } #card.tall .cardin { padding-bottom: 0 } #card.tall .chart { touch-action: none } .why2 { margin-top: 16px; padding-left: 14px; border-left: 3px solid var(--accent); font-size: 14.5px; max-width: 72em } .why2 p + p { margin-top: 5px }
+.cardin { padding: 10px 24px 24px } .cardin .day2 { margin: 0 0 6px } .cardin .day { margin-bottom: 8px } .cardin .day .zoomb { margin-left: auto } #card.tall { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0 } #card.tall :is(.why2, .nums, .plan) { display: none } #card.tall .cardin { padding-bottom: 0 } #card.tall .chart { touch-action: none } .why2 { margin-top: 16px; padding-left: 14px; border-left: 3px solid var(--accent); font-size: 14.5px; max-width: 72em } .why2 p + p { margin-top: 5px }
 .nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 36px; margin-top: 20px } .nums h3 { margin-bottom: 3px } .nums dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 3px 0; border-top: 1px solid var(--hair); font-size: 14px } .nums dt { color: var(--ink2) } .nums dt i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 7px; vertical-align: middle } .nums dd { text-align: right; font-weight: 500 } .nums small { font-size: 12.5px; font-weight: 400; color: var(--ink2) }
 
 @media (max-width: 1080px) { .hero { grid-template-columns: 1fr } .two.w73 { grid-template-columns: minmax(0, 1fr) } .four { grid-template-columns: 1fr 1fr } .mon { grid-template-columns: 1fr 1fr } .x2 { display: none } .hh, .hr summary { grid-template-columns: 96px 46px 60px 62px 110px minmax(0, 1fr) } .hold .x1 { display: none } .hold.watch .hh, .hold.watch .hr summary { grid-template-columns: 96px 0 70px 70px minmax(0, 1fr) } .hold.plain .hh, .hold.plain .hr summary { grid-template-columns: 96px 0 60px 62px minmax(0, 1fr) } }
@@ -189,5 +198,6 @@ footer { padding-bottom: 50px !important; font-size: 13.5px; color: var(--ink2) 
 @media (max-width: 760px) { .day .zoomb { margin-left: auto; order: 1 } .day .spans { order: 2; flex: 0 0 100% } .day .pick { order: 3; margin-left: 0 } .hint { margin-left: 0 } .zoom [data-live="day"] { padding: 10px 14px } .vpt { width: 100% } .vpt :is(td, th):not(:last-child) { padding-right: 12px } .vpt td:last-child { white-space: nowrap } }
 @media (max-width: 1080px) { .hd:not(.one) { grid-template-columns: minmax(0, 1fr) } .nums { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 @media (max-width: 760px) { #card { width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0 } #card header { grid-template-columns: auto minmax(0, 1fr) auto; padding: 9px 16px 7px; column-gap: 12px } #card h2 { font-size: 21px } #card h2 span { display: none } #card header .dimt { grid-area: 2 / 1 / 3 / 4; font-size: 12.5px; line-height: 1.5; margin-top: 4px } .nm2 { display: block; color: var(--ink); font-size: 13.5px } #card .px { grid-area: 1 / 2; font-size: 13.5px; line-height: 1.25; white-space: nowrap } #card .px b { font-size: 16px; display: block; margin: 0 } .step { grid-area: 1 / 3 } .step span { min-width: 54px; font-size: 13px } .step button { min-width: 34px } .step button:last-child { margin-left: 2px } .cardin { padding: 8px 16px 28px } .nums { gap: 18px 20px } .nums dl > div { font-size: 13.5px; gap: 6px; flex-wrap: wrap } .nums dd { margin-left: auto } .nums small { font-size: 12px } html[lang="en"] .nums { grid-template-columns: minmax(0, 1fr) } }
+@media (max-width: 760px) { .pf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px } .pf .risk { grid-column: 1 / -1 } .pf b:empty { display: none } .rules { margin-left: 0 } .ph0 { gap: 8px 16px } }
 @media (max-width: 380px) { .mem td, .mem th { padding-right: 3px } .mem .m { width: 30px } }
 @media (max-width: 760px) { :is(#card, .hd) .day { flex-wrap: nowrap; gap: 8px } :is(#card, .hd) .day .spans { order: 0; flex: 1 1 auto; flex-wrap: nowrap } :is(#card, .hd) .day button { padding-left: 7px; padding-right: 7px; white-space: nowrap } .hd .day .link { padding-right: 0 !important } }

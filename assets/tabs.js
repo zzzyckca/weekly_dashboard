@@ -2,7 +2,7 @@
 // Built again whenever the language changes, so labels may be worked out up here. $t: a text of the page, $n: a name that comes from the data.
 App.pages = () => {
   const { esc, txt, points, prose, num, sg, pc, chg, md, ymd, zh, sec, seg, chip, note, none, block, table, heat, judge, nil, plain, $t, $n } = App, C = Charts, T = App.tabs
-  const D50 = 'var(--ma50)', D200 = 'var(--ma200)', W30 = 'var(--wk30)' // the averages of a price: 50 days, 200 days, 30 weeks
+  const D10 = 'var(--ma10)', D50 = 'var(--ma50)', D200 = 'var(--ma200)', W30 = 'var(--wk30)' // the averages of a price: 10 days, 50 days, 200 days, 30 weeks
   const S1 = 'var(--s1)', S2 = 'var(--s2)', S3 = 'var(--s3)', GREY = 'var(--ink3)'
   const EXPO = ['防禦', '低於常態', '略低於常態', '常態', '高於常態']
   const NOREPORT = $t('這一週還沒有文字分析。在 Claude Code 執行 /weekly-update 就會補上。')
@@ -62,7 +62,7 @@ App.pages = () => {
     const m = x.R?.metrics?.gamma, g = s === 'SPY' ? m : m?.[s.toLowerCase()], t = x.S.tick[s]; return [g && [g.callWall, 'Call Wall'], g && [g.putWall, 'Put Wall'], g && [g.gammaFlip, 'Zero Gamma'], [t.ma50, $t('50 日線')], [t.ma200, $t('200 日線')]].filter((q) => q && q[0]).map(([p, t]) => ({ p, t }))
   }
   /** The averages on every chart of daily prices, in the same colours everywhere. */
-  const averages = (rows) => { const mean = (k) => { let q = 0; return rows.map((r, i) => { q += r[4] - (i >= k ? rows[i - k][4] : 0); return i >= k - 1 ? q / k : null }) }; return [{ n: $t('20 日線'), v: mean(20), c: S1 }, { n: $t('50 日線'), v: mean(50), c: D50 }, { n: $t('30 週線'), ...Volume.weekMean(rows, 30), c: W30 }, { n: $t('200 日線'), v: mean(200), c: D200 }] }
+  const averages = (rows) => { const mean = (k) => { let q = 0; return rows.map((r, i) => { q += r[4] - (i >= k ? rows[i - k][4] : 0); return i >= k - 1 ? q / k : null }) }; return [{ n: $t('10 日線'), v: mean(10), c: D10 }, { n: $t('20 日線'), v: mean(20), c: S1 }, { n: $t('50 日線'), v: mean(50), c: D50 }, { n: $t('30 週線'), ...Volume.weekMean(rows, 30), c: W30 }, { n: $t('200 日線'), v: mean(200), c: D200 }] }
   const where = (close) => ([lo, , hi]) => (close > hi ? $t('價值區上方') : close < lo ? $t('價值區下方') : $t('價值區內'))
 
   // ---- charts that can be moved through: dragged to the side, zoomed with the wheel or two fingers. The gestures are in app.js
@@ -78,8 +78,9 @@ App.pages = () => {
   const spans = (v, key, list = SPANS) => `<div class="seg spans" role="group">${list.map(([k, t, d]) => `<button type="button" data-view="${esc(v.id)}" data-key="${key}" data-span="${k}" data-days="${d}" aria-pressed="${!v.free && k === v.on}">${t}</button>`).join('')}</div>`
   /** How to move it. direct: the wheel zooms without a click first. */
   const grip = (direct) => `<span class="hint"><span class="byhand">${$t('左右拖動，兩指縮放')}</span><span class="bymouse">${direct ? $t('拖動可以左右移，捲動可以縮放，連點兩下還原') : $t('拖動可以左右移。點一下圖再捲動，可以縮放。連點兩下還原')}</span></span>`
-  const legend = (lines, more, { start = '', value = true } = {}) => `<div class="legend day2">${start}${lines.map((l) => `<span><i style="background:${l.c}"></i>${l.n}</span>`).join('')}${value ? `<span><i class="box" style="background:var(--vpin)"></i>${$t('價值區，占七成成交')}</span>` : ''}${more}</div>`
-  const cutOf = (rows, v) => rows.slice(Math.round(v.a), Math.max(Math.round(v.a) + 1, Math.round(v.b)))
+  const legend = (lines, more, { start = '', value = true, end = '' } = {}) => `<div class="legend day2">${start}${lines.map((l) => `<span><i style="background:${l.c}"></i>${l.n}</span>`).join('')}${value ? `<span><i class="box" style="background:var(--vpin)"></i>${$t('價值區，占七成成交')}</span>` : ''}${end}${more}</div>`
+  /** The days on screen. v.room: the share of the plot that is kept free after the last day, for a trade plan; moved back in time, there are days in it too. */
+  const cutOf = (rows, v) => rows.slice(Math.round(v.a), Math.max(Math.round(v.a) + 1, Math.round(v.b + ((v.b - v.a) * (v.room ?? 0)) / (1 - (v.room ?? 0)))))
 
   /** What this week's lists say a symbol closed at. */
   const listed = (x, s) => { const has = (l) => l.find((r) => r.s === s)?.c; return has(x.S.stocks) ?? has(x.S.etfs) ?? x.S.tick[s]?.c ?? x.now.stocks?.rows.find((r) => r[0] === s)?.[3] ?? has(x.S.gone) }
@@ -98,13 +99,45 @@ App.pages = () => {
     const last = rows.slice(-Volume.CANDLES), six = own?.p && half.at(-1)[0] === last.at(-1)[0] ? Volume.known(own.p, last) : null
     return { rows, from: two ? 0 : rows.length - last.length, at: (l) => { const p = Volume.rough(l, six); return p && { ...p, est: !six || l[0][0] !== six.from || l.at(-1)[0] !== six.to } } }
   }
-  /** Where a holding is given up and where it is added to, as levels for its chart. */
-  const marks = (x, s) => { const h = x.R?.portfolio?.[0]?.holdings?.find((q) => q.ticker === s), own = (q) => (q && (!q.m || q.m === s) ? q.v : null); return [own(h?.stop) && { p: h.stop.v, t: $t('失效'), k: 'stop' }, own(h?.add) && { p: h.add.v, t: $t('加碼'), k: 'add' }].filter(Boolean) }
-  /** A symbol's daily chart at a place on the page. Returns {rows, lines, v: the stretch, seen(): the days on screen, now(): their volume profile, legend, html}, or null when there is nothing to draw. */
-  const daily = (x, s, id, { H, lv = marks(x, s), side = 96, tags = true, direct }) => {
+  /** What the week's report says about a holding: {kind, stop, add}, where it is given up and where it is added to, if those are prices of its own; or null. */
+  const held = (x, s) => { const h = x.R?.portfolio?.[0]?.holdings?.find((q) => q.ticker === s), own = (q) => (q && (!q.m || q.m === s) ? q.v : null); return h ? { kind: h.kind, stop: own(h.stop), add: own(h.add) } : null }
+  /** The same two as levels for its chart. */
+  const marks = (x, s) => { const h = held(x, s); return [h?.stop && { p: h.stop, t: $t('失效'), k: 'stop' }, h?.add && { p: h.add, t: $t('加碼'), k: 'add' }].filter(Boolean) }
+
+  // ---- the trade plan of a close-up. The rules are in plan.js. A holding goes by the lines of the week's report, and the reader can put in other prices
+  const ROOM = 0.13, PRICES = ['buy', 'sl', 't1', 't2']
+  /** The prices the reader has put in for a symbol, as {w: the week, d, c: its last day and close, all: the whole plan as it then was, and the ones put in}. They count from that week on, and in later weeks the whole plan stays as it was; at the prices of the week on screen, should the shares have been split since. */
+  const typed = (x, s, rows) => {
+    const e = App.ui('plans', {})[s]; if (!e || e.w > x.w) return {}
+    const then = rows.findLast((r) => r[0] <= e.d)?.[4], k = then && Math.abs(then / e.c - 1) > 0.02 ? then / e.c : 1, own = e.w < x.w ? e.all : e; return Object.fromEntries(PRICES.filter((q) => own[q]).map((q) => [q, Plan.cent(own[q] * k)]))
+  }
+  /** {look: where the price stands among its averages, own: whether the report has lines for it, now(mine): the plan with the reader's prices in it, or null, set(k, v), clear(), since: the week those were put in}. Null for something that cannot be bought. */
+  const planOf = (x, s, rows) => {
+    if (s === 'DXY') return null
+    const c = rows.at(-1)[4], look = Plan.look(rows), h = held(x, s), half = Math.min(Plan.STOP[0] * (look?.range ?? 0.1), Plan.STOP[1]), stop = (buy) => Plan.cent(buy * (1 - half)), own = (h?.stop && h.stop < c) || h?.add > c ? { kind: 'report', buy: Math.max(c, h.add ?? 0) } : null
+    if (own) own.sl = h.stop && h.stop < own.buy ? h.stop : stop(own.buy)
+    const now = (mine = typed(x, s, rows)) => {
+      const line = App.ui('line', 0), base = (line && look && Plan.rule(look, line)) || own || (look && Plan.rule(look)), buy = mine.buy ?? base?.buy; if (!buy) return null
+      return { ...Plan.make({ t1: mine.t1, t2: mine.t2, buy, sl: mine.sl ?? (base && base.sl < buy && !(mine.buy && base.kind === 'back') ? base.sl : stop(buy)) }), kind: mine.buy ? 'mine' : base.kind, line: mine.buy ? null : base.line, mine }
+    }
+    const keep = (e) => { const all = { ...App.ui('plans', {}) }; if (e) all[s] = e; else delete all[s]; App.set('plans', all) }
+    return { look, held: h, own: !!own, close: c, now, clear: () => keep(null), get since() { return App.ui('plans', {})[s]?.w }, set: (k, v) => {
+      const mine = { ...typed(x, s, rows) }; if (v > 0) mine[k] = Plan.cent(v); else delete mine[k]
+      const p = now(mine), bad = p ? Plan.wrong(p) : Object.keys(mine).length ? 'buy' : null; if (bad) return { buy: $t('先填買入價'), sl: $t('停損要低於買入價'), t1: $t('停利 1 要高於買入價'), t2: $t('停利 2 要高於停利 1') }[bad]
+      keep(Object.keys(mine).length ? { w: x.w, d: rows.at(-1)[0], c, ...mine, all: Object.fromEntries(PRICES.map((q) => [q, p[q]])) } : null)
+    } }
+  }
+  const away = (p, from) => 100 * (p / from - 1)
+  /** The plan as the tooltip of its place on the chart. */
+  const planTip = (p) => `<h6>${$t('交易計劃')}</h6>${[['var(--up)', 'TP2', p.t2], ['var(--up)', 'TP1', p.t1], ['var(--ink)', $t('買入'), p.buy], ['var(--down)', 'SL', p.sl]].map(([c, n, v]) => C.row(c, n, `${num(v)}${v === p.buy ? '' : ` ${pc(away(v, p.buy), 1)}`}`)).join('')}`
+
+  /** A symbol's daily chart at a place on the page. pl: its trade plan, see planOf. Returns {rows, lines, v: the stretch, seen(): the days on screen, now(): their volume profile, legend, html}, or null when there is nothing to draw. */
+  const daily = (x, s, id, { H, lv = marks(x, s), side = 96, tags = true, direct, plan }) => {
     const e = daysOf(x, s); if (!e) return null
-    const { rows, from } = e, lines = averages(rows).filter((l) => l.v.some((v) => v !== null)), v = stretch(x, id, { key: 'span2', n: rows.length, from }), seen = () => cutOf(rows, v), now = () => e.at(seen())
-    return { rows, lines, v, seen, now, legend: legend(lines, grip(direct), { value: !!now() }), html: C.days({ rows, view: v, lines, levels: lv, profile: () => { const p = now(); return p && { ...p, n: $t('圖上範圍') } }, H, side, tags, label: $t('{0} 日線與成交量分布', s) }) }
+    const { rows, from } = e, lines = averages(rows).filter((l) => l.v.some((v) => v !== null)), v = stretch(x, id, { key: 'span2', n: rows.length, from }), pl = plan && planOf(x, s, rows), on = () => { const p = pl && App.ui('plan', true) ? pl.now() : null; v.room = p ? ROOM : 0; return p && { ...p, tip: planTip(p) } }, first = on(), seen = () => cutOf(rows, v), now = () => e.at(seen())
+    // a holding's own two lines are the plan's, as long as nobody has changed them
+    const levels = first ? lv.filter((l) => !PRICES.some((q) => first[q] === l.p)) : lv, button = pl ? `<button type="button" class="lgb" data-planon aria-pressed="${App.ui('plan', true)}"><i class="ck ${App.ui('plan', true) ? 'y' : 'n'}"></i>${$t('交易計劃')}</button>` : ''
+    return { rows, lines, v, pl, seen, now, legend: legend(lines, grip(direct), { value: !!now(), end: button }), html: C.days({ rows, view: v, lines, levels, plan: pl ? on : undefined, profile: () => { const p = now(); return p && { ...p, n: $t('圖上範圍') } }, H, side: Math.max(side, pl && first && innerWidth >= 760 ? 146 : 0), tags, label: $t('{0} 日線與成交量分布', s) }) }
   }
   const rough = (p) => (p?.est ? `<span class="dimt" data-tip="${$t('沒有每個價位的成交量，用每天的高低價和成交量估算')}">${$t('（約數）')}</span>` : '')
   const period = (l, w) => { const day = l[0][0].slice(0, 4) === w.slice(0, 4) ? md : ymd; return $t('{0} 至 {1}', day(l[0][0]), day(l.at(-1)[0])) }
@@ -228,7 +261,7 @@ App.pages = () => {
   }
 
   // ---- 領先股 ------------------------------------------------------------------------------------------------------------
-  const PRE = { all: [$t('全部'), () => true], top: [$t('三段都強'), (r) => r.rs1 >= 93 && r.rs3 >= 93 && (r.rs6 ?? 0) >= 93 && r.adr >= 2.5], fresh: [$t('本週新入'), (r) => r.wks === 1], stay: [$t('連續 8 週以上'), (r) => r.wks >= 8], firm: [$t('比大盤抗跌'), (r, S) => r.dd > S.spyDd], grow: [$t('營收年增 25% 以上'), (r) => (r.rev ?? -1) >= 25], spx: [$t('標普 500 成分股'), (r) => r.sp] }
+  const PRE = { all: [$t('全部'), () => true], top: [$t('三段都強'), (r) => r.rs1 >= 93 && r.rs3 >= 93 && (r.rs6 ?? 0) >= 93 && r.adr >= 2.5], fresh: [$t('本週新入'), (r) => r.wks === 1], stay: [$t('連續 8 週以上'), (r) => r.wks >= 8], tight: [$t('均線密集'), (r) => Plan.ready.tight(r.av)], back: [$t('回到均線'), (r) => Plan.ready.back(r.av)], firm: [$t('比大盤抗跌'), (r, S) => r.dd > S.spyDd], grow: [$t('營收年增 25% 以上'), (r) => (r.rev ?? -1) >= 25], spx: [$t('標普 500 成分股'), (r) => r.sp] }
   T.leaders = (x) => {
     const { S, R, toc } = x, fo = R?.focus ?? [], by = new Map(S.stocks.map((r) => [r.s, r])); App.order.fo = fo.map((f) => f.s).filter((s) => by.has(s))
     return `${sec($t('{0} 檔領先股', S.stocks.length), $t('本週新入 {0} 檔，跌出 {1} 檔。條件：三個月漲幅排在前 20%，離 52 週高不超過 15%，高於 21 日 EMA 和 50 日線。', S.fresh, S.gone.length), note(R?.notes?.leaders))}
@@ -238,18 +271,35 @@ App.pages = () => {
         const inds = [...cnt].sort((a, b) => b[1] - a[1])
         return `<div class="tools">${seg('ledf', Object.entries(PRE).map(([k, [t]]) => [k, t]), f, 'led')}</div><div class="tools"><label>${$t('行業')} <select data-ui="ledg" data-live-of="led"><option value="">${$t('全部')}</option>${inds.map(([i, n]) => `<option value="${esc(i)}"${i === g ? ' selected' : ''}>${$t('{0}：{1}', esc(App.duo(i)), n)}</option>`).join('')}</select></label><label>${$t('搜尋')} <input type="search" data-ui="ledq" data-live-of="led" value="${esc(App.ui('ledq', ''))}" placeholder="${$t('代號或公司名')}"></label><button type="button" class="link" data-copy="${rows.map((r) => r.s).join(',')}">${$t('複製 {0} 個代號', rows.length)}</button></div>
         ${rows.length ? table({ id: 'led', live: 'led', sort: 5, limit: 40, rows, card: (r) => r.s, cols: [
-          { t: $t('代號'), f: (r) => `<b>${r.s}</b>`, v: (r) => r.s, up: 1 }, { t: $t('公司'), c: 'nm', f: (r) => esc(r.n) }, { t: $t('行業'), f: (r) => `<span${App.lang === 'zh' && toc.en?.[r.i] ? ` data-tip="${esc(toc.en[r.i])}"` : ''}>${esc($n(r.i))}</span>`, v: (r) => $n(r.i), up: 1 }, { t: $t('收市'), c: 'n', f: (r) => num(r.c), v: (r) => r.c }, { t: $t('一週'), c: 'n', f: (r) => chg(r.w, 1), v: (r) => r.w }, { t: 'RS', c: 'n', tip: $t('一、三、六個月漲幅在全部美股的百分位，三個平均'), f: (r) => `<b>${Math.floor(r.rs)}</b>`, v: (r) => r.rs }, { t: $t('1／3／6 月'), c: 'n x1', f: (r) => $t('{0}／{1}／{2}', r.rs1, r.rs3, r.rs6 ?? '—'), v: (r) => r.rs1 }, { t: $t('離高'), c: 'n', tip: $t('離 52 週高'), f: (r) => pc(r.off, 1), v: (r) => r.off }, { t: $t('三月最深回檔'), c: 'n x1', tip: $t('同期 SPY 是 {0}', pc(S.spyDd, 1)), f: (r) => pc(r.dd, 0), v: (r) => r.dd }, { t: $t('日波幅'), c: 'n x1', tip: $t('20 日平均的高低差'), f: (r) => (r.adr < 1 ? `<span class="dimt" data-tip="${$t('波動這麼小，多數是已經有人出價收購')}">${num(r.adr, 1)}% ⓘ</span>` : `${num(r.adr, 1)}%`), v: (r) => r.adr }, { t: $t('成交額'), c: 'n x1', tip: $t('三個月日均，百萬美元'), f: (r) => num(r.dv, 0), v: (r) => r.dv }, { t: $t('連續'), c: 'n', tip: $t('連續幾週在名單上，最多數到 26'), f: (r) => (r.wks === 1 ? `<span class="chip add">${$t('新')}</span>` : $t('{0} 週', r.wks)), v: (r) => r.wks }, { t: $t('營收年增'), c: 'n', tip: $t('最近一季對去年同季'), f: (r) => (nil(r.rev) ? '—' : `<span data-tip="${$t('{0} 止的一季', r.q)}">${sg(r.rev, 0)}%</span>`), v: (r) => r.rev }] }) : none($t('沒有符合的股票。換一個條件試試。'))}`
+          { t: $t('代號'), f: (r) => `<b>${r.s}</b>`, v: (r) => r.s, up: 1 }, { t: $t('公司'), c: 'nm', f: (r) => esc(r.n) }, { t: $t('行業'), f: (r) => `<span${App.lang === 'zh' && toc.en?.[r.i] ? ` data-tip="${esc(toc.en[r.i])}"` : ''}>${esc($n(r.i))}</span>`, v: (r) => $n(r.i), up: 1 }, { t: $t('收市'), c: 'n', f: (r) => num(r.c), v: (r) => r.c }, { t: $t('一週'), c: 'n', f: (r) => chg(r.w, 1), v: (r) => r.w }, { t: 'RS', c: 'n', tip: $t('一、三、六個月漲幅在全部美股的百分位，三個平均'), f: (r) => `<b>${Math.floor(r.rs)}</b>`, v: (r) => r.rs }, { t: $t('1／3／6 月'), c: 'n x1', f: (r) => $t('{0}／{1}／{2}', r.rs1, r.rs3, r.rs6 ?? '—'), v: (r) => r.rs1 }, { t: $t('離高'), c: 'n', tip: $t('離 52 週高'), f: (r) => pc(r.off, 1), v: (r) => r.off }, { t: $t('均線相距'), c: 'n x1', up: 1, tip: $t('10、20、50 日線最高和最低相差幾個日波幅。1 以內是均線密集'), f: (r) => (r.av?.[3] ? `<b>${num(r.av[0], 1)}</b>` : num(r.av?.[0], 1)), v: (r) => r.av?.[0] }, { t: $t('三月最深回檔'), c: 'n x1', tip: $t('同期 SPY 是 {0}', pc(S.spyDd, 1)), f: (r) => pc(r.dd, 0), v: (r) => r.dd }, { t: $t('日波幅'), c: 'n x1', tip: $t('20 日平均的高低差'), f: (r) => (r.adr < 1 ? `<span class="dimt" data-tip="${$t('波動這麼小，多數是已經有人出價收購')}">${num(r.adr, 1)}% ⓘ</span>` : `${num(r.adr, 1)}%`), v: (r) => r.adr }, { t: $t('成交額'), c: 'n x1', tip: $t('三個月日均，百萬美元'), f: (r) => num(r.dv, 0), v: (r) => r.dv }, { t: $t('連續'), c: 'n', tip: $t('連續幾週在名單上，最多數到 26'), f: (r) => (r.wks === 1 ? `<span class="chip add">${$t('新')}</span>` : $t('{0} 週', r.wks)), v: (r) => r.wks }, { t: $t('營收年增'), c: 'n', tip: $t('最近一季對去年同季'), f: (r) => (nil(r.rev) ? '—' : `<span data-tip="${$t('{0} 止的一季', r.q)}">${sg(r.rev, 0)}%</span>`), v: (r) => r.rev }] }) : none($t('沒有符合的股票。換一個條件試試。'))}`
       }))}
       ${S.gone.length ? sec($t('本週跌出名單'), $t('按一週跌幅排。點一檔可以看走勢圖，和它現在差哪些條件。'), `<p class="gone">${(App.order.gone = S.gone.map((r) => r.s), S.gone).map((r) => App.see(r.s, 'gone', `<b>${r.s}</b> ${num(r.c)} ${chg(r.w, 1)}`, 'nm3', ` data-tip="${esc($t('{0}，{1}', r.n, $n(r.i)))}"`)).join('')}</p>`) : ''}`
   }
 
+  /** The trade plan under a close-up's chart: which of the rules it meets, its prices, and what to do. rank: of its three months among all stocks; an ETF has none. */
+  const planBox = (x, s, pl, rank, etf) => {
+    const { look: k, held: h, close, slip } = pl, p = pl.now(), mine = Object.keys(p?.mine ?? {}).length > 0, can = (q) => k && Plan.rule(k, q), line = can(App.ui('line', 0)) ? App.ui('line', 0) : 0
+    const has = (ok, t, tip) => `<span data-tip="${esc(tip)}">${box(ok ? 1 : 0)}${t}</span>`, ranges = (v) => num(v, 1)
+    const rules = !k ? '' : `<div class="rules">${etf ? '' : has(rank >= 80, $t('強勢'), nil(rank) ? $t('上市未滿三個月，還沒有排名') : $t('三個月漲幅勝過 {0}% 的美股，80% 以上才符合', rank))}${has(k.order, $t('均線排好'), $t('10 日線高於 20 日線，20 日線高於 50 日線'))}${has(k.tight, $t('均線密集'), k.gap <= Plan.TIGHT && !k.tight ? $t('三條均線靠得很近，但收市在它們下面') : $t('10、20、50 日線相距 {0} 個日波幅，1 個以內才符合', ranges(k.gap)))}${has(k.back, $t('回到均線'), nil(k.off) ? $t('收市在三條均線下面') : $t('收市比下方最近的均線高 {0} 個日波幅，0.5 個以內才符合', ranges(k.off)))}${has(k.range >= 0.05, $t('日波幅 5% 以上'), $t('20 日平均 {0}%', num(100 * k.range, 1)))}</div>`
+    // one line on how it stands, then what each price stands for
+    const says = { add: h?.add ? '' : $t('週報說加碼。'), hold: h?.add ? '' : $t('週報說持有，沒有加碼線。'), trim: $t('週報說減碼，不是買點。'), watch: $t('週報說觀望，先不買。') }[h?.kind] ?? '', under = !k || k.quiet || k.tight ? '' : close < k.low ? $t('收市在 10、20、50 日線下面') : close <= k.m[2] ? $t('收市還在 50 日線（{0}）下面', num(k.m[2])) : ''
+    const state = !k ? $t('上市不到 50 天，還沒有 50 日線，算不出計劃。') : k.quiet ? (etf ? $t('平均每天只波動 {0}%，不適合這套買法。', num(100 * k.range, 1)) : $t('平均每天只波動 {0}%，多數是已經有人出價收購，不適合這套買法。', num(100 * k.range, 1))) : h?.kind === 'trim' ? '' : under ? (pl.own ? $t('照回檔的規則還不是買點：{0}。', under) : $t('沒有買點：{0}。等它站回去再看。', under)) : k.tight ? $t('均線密集：10、20、50 日線擠在 {0} 至 {1} 之間。', num(k.low), num(k.high)) : k.back ? $t('已經回到均線旁邊。') : $t('離下方最近的均線還有 {0}%，等它跌回來，不要追。', num(-away(k.near, close), 1))
+    const old = mine && pl.since !== x.w ? $t('有 {0} 那一週改過的數字。', ymd(pl.since)) : '', risk = App.ui('risk', 0), n = p && risk ? Math.floor(risk / p.r + 1e-9) : 0, ratio = (v) => $t('{0}（{1}R）', pc(away(v, p.buy), 1), num((v - p.buy) / p.r, 1).replace(/\.0$/, ''))
+    const why = !p ? {} : { buy: { tight: p.buy >= close ? $t('就在均線這一帶，當天站得住就可以買。') : $t('跌進均線這一帶，當天又站回去才買。'), back: $t('等它跌到 {0} 日線，當天又站回去才買，不要掛單。', p.line), report: p.buy === h?.add ? $t('週報的加碼線，站上才買。') : $t('先用收市價，可以改成你的成本。') }[p.kind], sl: p.sl === h?.stop ? $t('週報的失效線，跌破就走。') : p.kind === 'tight' ? (p.sl < k.low ? $t('放在三條均線下面，跌穿就是看錯。') : $t('最多虧 5%，所以放在最低那條均線上面。')) : $t('買到那天改用當天低點。低點比這裡更遠，就不買。'), t1: $t('賣三分之一，停損移到買入價。'), t2: $t('再賣三分之一，其餘等收市跌破 10 日線。') }
+    const field = (q, t, note) => { const bad = slip?.k === q; return `<label class="${q}"><span>${t}</span><input type="text" inputmode="decimal" autocomplete="off" data-price="${q}" value="${bad ? esc(slip.v) : p[q].toFixed(2)}"${bad ? ' aria-invalid="true"' : p.mine[q] ? ' class="own"' : ''}><b>${bad ? slip.t : note()}</b><small>${bad ? '' : phrases(p.mine[q] ? $t('你填的數字。') : why[q] ?? '')}</small></label>` }
+    return `<div class="plan"><div class="ph0"><h3>${$t('交易計劃')}</h3>${p ? `<div class="pick"><span>${$t('買在')}</span><div class="seg" role="group">${[0, ...Plan.LINES].map((q) => `<button type="button" data-line="${q}" aria-pressed="${p.kind !== 'mine' && q === line}"${q && !can(q) ? ' disabled' : ''}>${q ? $t('{0} 日線', q) : pl.own ? $t('週報') : $t('自動')}</button>`).join('')}</div></div>` : ''}${rules}</div>
+      <p class="st">${[says, state, old].filter(Boolean).join(App.gap)}${mine ? `<button type="button" class="link" data-unplan>${$t('還原')}</button>` : p ? '' : `<button type="button" class="link" data-mine>${$t('自己填')}</button>`}</p>
+      ${p ? `<div class="pf">${field('buy', $t('買入'), () => (Math.abs(away(p.buy, close)) < 0.05 ? $t('收市價') : $t('比收市價 {0}', pc(away(p.buy, close), 1))))}${field('sl', $t('停損 (SL)'), () => pc(away(p.sl, p.buy), 1))}${field('t1', $t('停利 1 (TP1)'), () => ratio(p.t1))}${field('t2', $t('停利 2 (TP2)'), () => ratio(p.t2))}<label class="risk"><span>${$t('最多虧（美元）')}</span><input type="text" inputmode="decimal" autocomplete="off" data-risk value="${risk || ''}"><b>${risk ? (n ? $t('買 {0} 股，約 {1} 美元', num(n, 0), num(n * p.buy, 0)) : $t('一股都不夠')) : ''}</b><small>${phrases($t('填了會算股數。Martin Luk 每筆風險是戶口的 0.3%。'))}</small></label></div>` : ''}
+      <p class="fine">${$t('規則參考 Martin Luk 的回檔買法，不追突破。用十一年日線機械照做，平均大致不賺不賠，均線密集和波幅大的稍好。R 是買入價到停損的距離。計劃是先定好虧多少，不是投資建議。')}</p></div>`
+  }
+
   /**
    * One symbol up close: a large chart to move through, and what the lists know about it. A leader has more to tell than another stock or an ETF.
-   * at: its place in the list it was opened from, [number, of how many]. App.tall: the height of the chart when it has the whole window, or 0.
+   * at: its place in the list it was opened from, [number, of how many]. App.tall: the height of the chart when it has the whole window, or 0. App.plan: the trade plan on screen, for the buttons, the fields and the chart (see planOf).
    */
   App.card = (x, s, at) => {
     const { S, R } = x, r = S.stocks.find((q) => q.s === s), e = !r && S.etfs.find((q) => q.s === s), K = x.now.stocks, k = !e && K?.rows.find((q) => q[0] === s), m = k && stock(k), out = S.gone.find((q) => q.s === s), f = R?.focus?.find((q) => q.s === s)
-    const H = App.tall || (innerWidth < 760 ? 330 : Math.round(Math.max(300, Math.min(560, innerHeight - (f ? 545 : r || e ? 455 : 525))))), wait = App.waiting(s), index = !!WEEKLY.daily?.[s], c = wait ? null : daily(x, s, 'card', { H, direct: true, ...(index ? { lv: levels(x, s), side: 212, tags: false } : {}) }), rows = shelf(x, s), last = c?.rows.at(-1)[4] ?? r?.c ?? e?.c ?? m?.c, name = r?.n ?? (e ? $n(e.n) : WEEKLY.company?.[s] ?? out?.n ?? ''), week = r?.w ?? (e ? e.wp ?? e.w : m?.w)
+    const planned = App.ui('plan', true) && s !== 'DXY', H = App.tall || (innerWidth < 760 ? 330 : Math.round(Math.max(300, Math.min(560, innerHeight - (planned ? 430 : f ? 545 : r || e ? 455 : 525))))), wait = App.waiting(s), index = !!WEEKLY.daily?.[s], c = wait ? null : daily(x, s, 'card', { H, direct: true, plan: true, ...(index ? { lv: levels(x, s), side: 212, tags: false } : {}) }), rows = shelf(x, s), last = c?.rows.at(-1)[4] ?? r?.c ?? e?.c ?? m?.c, name = r?.n ?? (e ? $n(e.n) : WEEKLY.company?.[s] ?? out?.n ?? ''), week = r?.w ?? (e ? e.wp ?? e.w : m?.w)
     const group = r?.i ?? (m?.ind >= 0 ? K.ind[m.ind] : out?.i), ind = S.industries.find((q) => q.g === group), sector = r?.g ?? S.sectors.find((q) => q.etf === K?.sec[m?.sec])?.g, traits = rows?.length > 62 ? Volume.traits(rows) : null
     const ago = (n, rank) => { const b = c?.rows.at(-1 - n)?.[4]; return `${b ? chg(Math.round(1000 * (last / b - 1)) / 10, 1) : '—'}${nil(rank) ? '' : ` <small>${$t('勝過 {0}%', rank)}</small>`}` }, off = (v) => `${num(v)} <small>${sg(100 * (last / v - 1), 1)}%</small>`, beat = $t('後面是這段時間的漲幅，勝過多少比例的美股')
     const list = (t, l) => `<div><h3>${t}</h3><dl>${l.filter(Boolean).map(([a, b, tip]) => `<div${tip ? ` data-tip="${esc(tip)}"` : ''}><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></div>`
@@ -257,12 +307,13 @@ App.pages = () => {
     const met = m && !r ? [m.all >= 80, m.m & 1, m.m & 2, m.m & 4].filter(Boolean).length : null
     // SPY and a few others stand in most groups of ETFs, only to compare with
     const kinds = e ? GROUPS.filter(([g]) => inG(e, g)).map((g) => g[1]) : [], about = e ? [s !== 'DXY' && 'ETF', ...(kinds.length > 3 ? [] : kinds)] : [group && esc(App.duo(group)), sector && $n(sector), (r ? r.sp : m?.sec >= 0) && $t('在標普 500 內')]
-    const worst = (v) => `${pc(v, 0)} <small>SPY ${pc(S.spyDd, 0)}</small>`, range = (v) => [$t('日波幅'), `${num(v, 1)}%`, $t('20 日平均的高低差')], money = (v) => [$t('日均成交額'), $t('{0} 百萬美元', num(v, 0)), $t('三個月平均')]
+    App.plan = c?.pl ?? null; const worst = (v) => `${pc(v, 0)} <small>SPY ${pc(S.spyDd, 0)}</small>`, range = (v) => [$t('日波幅'), `${num(v, 1)}%`, $t('20 日平均的高低差')], money = (v) => [$t('日均成交額'), $t('{0} 百萬美元', num(v, 0)), $t('三個月平均')]
     const rest = r ? [[$t('連續在名單'), r.wks === 1 ? $t('本週新入') : $t('{0} 週', r.wks)], ind && [$t('同行業領先股'), $t('{0}／{1}', ind.k, ind.n)], [$t('營收年增'), nil(r.rev) ? '—' : `${sg(r.rev, 0)}%`, nil(r.rev) ? '' : $t('{0} 止的一季', r.q)], [$t('三月最深回檔'), worst(r.dd)], range(r.adr), money(r.dv)]
       : [...(e ? [e.q && [$t('輪動'), quad(e.q)], [$t('短線分數'), sg(e.a[0], 1)], [$t('中線分數'), sg(e.b[0], 1)]] : [ind && [$t('同行業領先股'), $t('{0}／{1}', ind.k, ind.n)], !nil(m?.cap) && [$t('占標普 500'), `${num(m.cap)}%`, $t('按市值估算')], !nil(m?.wt) && [$t('占 {0}', K.sec[m.sec]), `${num(m.wt)}%`], !nil(m?.pts) && [$t('本週貢獻'), sg(m.pts, 3), $t('對標普 500 本週漲跌的貢獻，百分點')]]), traits && [$t('三月最深回檔'), worst(traits.dd)], traits && range(traits.adr), traits?.dv > 0 && money(traits.dv)]
     return `<header><h2>${esc(s)} <span>${esc(name)}</span></h2><p class="dimt"><span class="nm2">${esc(name)}</span>${about.filter(Boolean).join($t('，'))}</p><p class="px"><b>${num(last)}</b> ${chg(week, 1)}</p>
         <div class="step"><button type="button" data-step="-1" aria-label="${$t('上一檔')}" ${at[0] > 1 ? '' : 'disabled'}>‹</button><span>${$t('{0}／{1}', ...at)}</span><button type="button" data-step="1" aria-label="${$t('下一檔')}" ${at[0] < at[1] ? '' : 'disabled'}>›</button><button type="button" data-step="0">${$t('關閉')}</button></div></header>
       <div class="cardin">${c ? `<div class="tools day">${spans(c.v, 'span2')}<div class="seg zoomb"><button type="button" data-tall>${App.tall ? $t('退出全螢幕') : $t('全螢幕')}</button></div></div>${c.legend}` : ''}${c?.html ?? (wait ? `<p class="none" style="min-height:${H + 34}px">${$t('走勢圖載入中')}</p>` : none($t('這一週沒有這一檔的走勢圖數據。')))}
+      ${App.plan && planned ? block('cardP', () => planBox(x, s, c.pl, r?.rs3 ?? m?.all, !!e)) : ''}
       ${f ? `<div class="why2"><p>${txt(f.why)}</p><p>${$t('<b>風險</b>　{0}', txt(f.risk))}</p></div>` : met === null ? '' : `<div class="why2"><p>${$t('<b>領先股條件符合 {0}／4</b>　{1}', met, met < 4 ? $t('還差：{0}。', lacks(m, 'all')) : '')}</p></div>`}
       <div class="nums">${list($t('漲跌'), [[$t('一週'), chg(week, 1) + (e && pc(e.w, 1) !== pc(week, 1) ? ` <small>${$t('含股息 {0}', pc(e.w, 1))}</small>` : '')], [$t('一個月'), ago(21, r?.rs1), r && beat], [$t('三個月'), ago(63, r?.rs3 ?? m?.all), nil(r?.rs3 ?? m?.all) ? '' : beat], [$t('六個月'), ago(126, r?.rs6), r && beat], [$t('離 52 週高'), pc((r ?? e ?? m)?.off, 1)]])}
         ${c ? list($t('均線'), c.lines.map((l) => [`<i style="background:${l.c}"></i>${l.n}`, off((l.week ?? l.v).at(-1)), $t('後面是收市價離它多遠')])) : ''}

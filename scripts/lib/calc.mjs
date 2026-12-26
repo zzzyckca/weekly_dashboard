@@ -2,6 +2,7 @@
 // Definitions match the daily scanner (market_scanner.py), sampled at each week's last session.
 
 import '../../assets/volume.js'
+import '../../assets/plan.js'
 
 export const SECTORS = [
   // GICS name, short code, SPDR ETF, Chinese name
@@ -275,9 +276,12 @@ export const buildMarket = ({ bars, ix, members, info, themes, revenue }) => {
       for (let d = t - 62; d <= t; d++) if (s.v[d] === s.v[d] && s.c[d] === s.c[d]) { dv += s.v[d] * s.c[d]; dm++ }
       if (m < 20) return null
       let top = 0, dd = 0; for (let d = t - 62; d <= t; d++) { if (s.a[d] > top) top = s.a[d]; if (top && s.a[d] / top - 1 < dd) dd = s.a[d] / top - 1 }
+      // where it stands among its averages of 10, 20 and 50 days, from the same prices as the close-up (Plan.short)
+      const days = []; for (let d = t; d >= 0 && days.length < 50; d--) if (s.c[d] === s.c[d]) days.unshift([ix[d], ...[s.o, s.h, s.l, s.c].map((v) => r2(v[d]))])
+      const p = Plan.look(days), av = p && Plan.short(p)
       let wks = 1; while (wks < weekEnds.length - 1 && wks < 26 && leaders(back(wks)).has(k)) wks++
       const rs = rk.map((q) => q.get(k)), ok = rs.filter((x) => x !== undefined), rev = revenue?.(k, ix[t])
-      return { s: k, n: i.name, i: i.industry ?? '', g: sectorName(sectorOf(k)), c: r2(s.c[t]), w: r2(pct(s.a[t], s.a[w1])), rs1: Math.floor(rs[0]), rs3: Math.floor(rs[1]), rs6: rs[2] === undefined ? null : Math.floor(rs[2]), rs: r1(ok.reduce((a, b) => a + b, 0) / ok.length), off: r1(pct(s.a[t], s.hi[t])), dd: r1(100 * dd), adr: r1((100 * adr) / m), dv: Math.round(dv / dm / 1e6), wks, sp: inSpx(k, t) ? 1 : 0, rev: rev?.yoy ?? null, q: rev?.q ?? null }
+      return { s: k, n: i.name, i: i.industry ?? '', g: sectorName(sectorOf(k)), c: r2(s.c[t]), w: r2(pct(s.a[t], s.a[w1])), rs1: Math.floor(rs[0]), rs3: Math.floor(rs[1]), rs6: rs[2] === undefined ? null : Math.floor(rs[2]), rs: r1(ok.reduce((a, b) => a + b, 0) / ok.length), off: r1(pct(s.a[t], s.hi[t])), dd: r1(100 * dd), adr: r1((100 * adr) / m), av, dv: Math.round(dv / dm / 1e6), wks, sp: inSpx(k, t) ? 1 : 0, rev: rev?.yoy ?? null, q: rev?.q ?? null }
     }).filter(Boolean).sort((a, b) => b.rs - a.rs)
     const gone = [...prev].filter((k) => !L.has(k)).map((k) => ({ s: k, n: info.get(k).name, i: info.get(k).industry ?? '', c: r2(S.get(k).c[t]), w: r2(pct(S.get(k).a[t], S.get(k).a[w1])) })).sort((a, b) => a.w - b.w)
     const gridWeeks = weekEnds.slice(-26)

@@ -8,11 +8,17 @@ window.Charts = (() => {
   C.put = (h, draw, label, view) => { const id = `ch${++seq}`; defs.set(id, { draw, h, view }); return `<div class="chart" id="${id}"${view ? ' data-move' : ''} style="height:${h}px" role="img" aria-label="${esc(label)}"></div>` }
   const paint = (el, again) => {
     const d = defs.get(el.id), W = Math.floor(el.clientWidth); if (!d || !W || (d.W === W && !again)) return
-    d.W = W; const r = d.draw(W, d.h), svg = `<svg width="${W}" height="${d.h}" viewBox="0 0 ${W} ${d.h}">${r.svg}<g class="hov"></g></svg>`, was = d.view && el.querySelector('svg'); d.hover = r.hover
+    d.W = W; const r = d.draw(W, d.h), svg = `<svg width="${W}" height="${d.h}" viewBox="0 0 ${W} ${d.h}">${r.svg}<g class="hov"></g></svg>`, was = d.view && el.querySelector('svg'); d.hover = r.hover; d.scale = r.scale
     if (was) was.outerHTML = svg; else { el.innerHTML = svg + (d.view ? '<div class="pad"></div>' : ''); if (d.view) el.onwheel = C.wheel } // the pad stays, so that a finger on it never loses what it touched
+    const grips = r.grips ?? []; while (el.querySelectorAll('.grip').length < grips.length) el.insertAdjacentHTML('beforeend', '<i class="grip"></i>') // and so do the grips
+    el.querySelectorAll('.grip').forEach((g, i) => { const q = grips[i]; g.hidden = !q; if (q) { g.dataset.k = q.k; g.style.cssText = `left:${f1(q.x)}px;top:${f1(q.y)}px;width:${f1(q.w)}px;height:${f1(q.h)}px` } })
   }
   C.redraw = (el) => paint(el, true)
   C.viewOf = (el) => defs.get(el.id)?.view
+  /** {top, bottom, lo, hi}: the prices at the upper and lower edge of a daily chart, and where those are. */
+  C.scaleOf = (el) => defs.get(el.id)?.scale
+  /** The price at a height of a daily chart, no finer than a pixel is. */
+  C.priceAt = ({ top, bottom, lo, hi }, y) => { const px = (hi - lo) / (bottom - top), k = 10 ** Math.floor(Math.log10(px)), step = Math.max(0.01, k * [1, 2, 5, 10].find((m) => k * m >= px * 0.999)); return Math.round((lo + (bottom - Math.max(top, Math.min(bottom, y))) * px) / step) * step }
   /** Every chart on the page that shows the same stretch. They move together. */
   C.twins = (view) => [...defs].filter(([, d]) => d.view === view).map(([id]) => document.getElementById(id)).filter(Boolean)
   const seen = new ResizeObserver((es) => { for (const e of es) paint(e.target) })
@@ -115,13 +121,15 @@ window.Charts = (() => {
    * rows: every day there is (the layout is in volume.js). view: the stretch on screen, see C.put.
    * lines: [{n, v: a value per day, c, week: what the tooltip says instead, for an average of weeks}]. levels: [{p, t, k}]. profile(): what Volume.at gives for the days that count, plus n, their name.
    * The profile stands beside the candles, or behind them where there is no room. side: room for the labels on the right. tags: whether the names of the levels are short enough for a phone.
+   * plan(): a trade plan, {buy, sl, t1, t2, tip}, or null. It stands to the right of the last day, in the share of the plot that view.room keeps free, and its prices can be dragged. view.hold: a scale that must not change meanwhile.
    */
-  C.days = ({ rows, view, lines, levels, profile, H, label, side = 212, tags }) => C.put(H, (W, H) => {
-    const { a, b } = view, vp = profile(), slim = W < 620, top = Math.max(...rows.slice(Math.floor(a), Math.ceil(b)).map((r) => r[2])), L = top < 1e3 ? 44 : top < 1e4 ? 50 : 68, T = 10, B = 20, end = W - (slim ? 82 : side), own = vp && !slim ? Math.round(Math.min(280, (end - L) * 0.18)) : 0, x1 = own ? end - own - 14 : end
-    const each = (x1 - L) / (b - a), px = (i) => L + (i + 0.5 - a) * each, i0 = Math.max(0, Math.floor(a)), i1 = Math.min(rows.length, Math.ceil(b)), weekly = each < 1.7, list = candles(rows, i0, i1, weekly), seen = rows.slice(Math.round(a), Math.max(Math.round(a) + 1, Math.round(b))); view.left = L; view.right = x1
+  C.days = ({ rows, view, lines, levels, profile, H, label, side = 212, tags, plan }) => C.put(H, (W, H) => {
+    const pl = plan?.(), { a, b, room = 0 } = view, upto = b + ((b - a) * room) / (1 - room), vp = profile(), slim = W < 620, top = Math.max(pl?.t2 ?? 0, ...rows.slice(Math.floor(a), Math.ceil(upto)).map((r) => r[2])), L = top < 1e3 ? 44 : top < 1e4 ? 50 : 68, T = 10, B = 20, end = W - (slim ? 82 : side), own = vp && !slim ? Math.round(Math.min(280, (end - L) * 0.18)) : 0, x1 = own ? end - own - 14 : end
+    const x2 = x1 - (x1 - L) * room, each = (x2 - L) / (b - a), px = (i) => L + (i + 0.5 - a) * each, i0 = Math.max(0, Math.floor(a)), i1 = Math.min(rows.length, Math.ceil(upto)), weekly = each < 1.7, list = candles(rows, i0, i1, weekly), seen = rows.slice(Math.round(a), Math.max(Math.round(a) + 1, Math.round(upto))); view.left = L; view.right = x2
+    const from = L + (rows.length - a) * each, live = pl && from < x1 - 4 // the plan starts after the last day; moved back in time, only its lines are left
     let lo = Math.min(...seen.map((r) => r[3])), hi = Math.max(...seen.map((r) => r[2])); const tall = hi - lo, ends = lines.map((s) => s.v[i1 - 1]).filter((v) => !nil(v) && v > lo - tall * 0.3 && v < hi + tall * 0.3) // where an average stands now belongs in the picture, unless it is far away
-    const near = levels.filter((x) => x.p > Math.min(lo - tall * 0.18, ...ends) && x.p < Math.max(hi + tall * 0.18, ...ends)), also = [...near.map((x) => x.p), ...ends]
-    lo = Math.min(lo, ...also); hi = Math.max(hi, ...also); const pad = (hi - lo) * 0.03; lo -= pad; hi += pad
+    const near = levels.filter((x) => x.p > Math.min(lo - tall * 0.18, ...ends) && x.p < Math.max(hi + tall * 0.18, ...ends)), reach = tall * 0.55, also = [...near.map((x) => x.p), ...ends, ...(live ? [Math.max(pl.sl, lo - reach), Math.min(pl.t2, hi + reach)] : [])] // a target far away must not flatten the candles; its tag then waits at the edge
+    lo = Math.min(lo, ...also); hi = Math.max(hi, ...also); const pad = (hi - lo) * 0.03; lo -= pad; hi += pad; if (view.hold) ({ lo, hi } = view.hold)
     const py = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), tk = ticks(lo, hi, H > 480 ? 10 : 6), dp = dec(tk), clip = `cp${++seq}`; let svg = ''
     for (const v of tk) svg += `<line x1="${L}" x2="${end}" y1="${f1(py(v))}" y2="${f1(py(v))}" class="grid"/><text x="${L - 6}" y="${f1(py(v)) + 4}" class="ax" text-anchor="end">${App.num(v, dp)}</text>`
     for (const [i, t] of dayTicks(rows, i0, i1, px, 46)) if (px(i) > L + 8 && px(i) < x1) svg += `<text x="${f1(px(i))}" y="${H - 5}" class="ax" text-anchor="middle">${t}</text>`
@@ -132,19 +140,26 @@ window.Charts = (() => {
       const edge = (i) => Math.round(py(vp.lo + i * vp.step)), gap = py(0) - py(vp.step) > 4 ? 1 : 0, bars = { out: '', in: '', poc: '' }; vp.v.forEach((v, i) => { const w = (long * v) / most, y = edge(i + 1); if (w >= 0.5) bars[kind(i)] += `M${end} ${y}h${f1(-w)}V${Math.max(y + 1, edge(i) - gap)}H${end}z` }) // whole pixels, so that no hairline shows between two steps
       svg += `<g class="vp${own ? '' : ' under'}" clip-path="url(#${clip}v)">${Object.entries(bars).map(([k, q]) => `<path d="${q}" class="${k}"/>`).join('')}</g>`
     }
+    // the plan: what there is to win and to lose, in the empty stretch after the last day
+    if (live) { const X = f1(from + 2), w = f1(x1 - from - 2), box = (p, q, k) => `<rect x="${X}" y="${f1(py(p))}" width="${w}" height="${f1(Math.max(0, py(q) - py(p)))}" class="${k}"/>`; svg += `<g class="pl" clip-path="url(#${clip})">${box(pl.t2, pl.buy, 'win')}${box(pl.t1, pl.buy, 'win')}${box(pl.buy, pl.sl, 'lose')}</g>` }
     svg += `<g clip-path="url(#${clip})">${list.map(([p, q, o, h, l, c]) => { const up = c >= o, y = py(Math.max(o, c)), z = py(Math.min(o, c)), m = px((p + q) / 2), X = f1(m), w = Math.max(1.5, Math.min(14, (q - p + 1) * each * 0.62)); return `<g class="${up ? 'cu' : 'cd'}"><line x1="${X}" x2="${X}" y1="${f1(py(h))}" y2="${f1(py(l))}"/><rect x="${f1(m - w / 2)}" width="${f1(w)}" y="${f1(y)}" height="${f1(Math.max(1, z - y))}"/></g>` }).join('')}
       ${lines.map((s) => { let q = '', on = false; for (let i = Math.max(0, i0 - 1); i < Math.min(rows.length, i1 + 1); i++) { if (nil(s.v[i])) { on = false; continue } q += `${on ? 'L' : 'M'}${f1(px(i))} ${f1(py(s.v[i]))}`; on = true } return `<path d="${q}" class="ln" style="stroke:${s.c};stroke-width:${slim ? 2 : 2.5}"/>` }).join('')}</g>`
-    const marks = vp ? [{ p: vah, t: 'VAH', k: 'va' }, { p: poc, t: 'POC', k: 'va' }, { p: val, t: 'VAL', k: 'va' }].filter((x) => x.p >= lo && x.p <= hi) : []
-    for (const e of spread([...near, ...marks].map((x) => ({ y: py(x.p), x })), 17, T + 4, H - B)) {
+    const inside = (x) => x.p >= lo && x.p <= hi, marks = vp ? [{ p: vah, t: 'VAH', k: 'va' }, { p: poc, t: 'POC', k: 'va' }, { p: val, t: 'VAL', k: 'va' }].filter(inside) : [], mine = pl ? [['t2', 'TP2'], ['t1', 'TP1'], ['buy', $t('買入')], ['sl', 'SL']].map(([k, t]) => ({ p: pl[k], t, k, own: true, off: pl[k] > hi ? '↑ ' : pl[k] < lo ? '↓ ' : '' })).filter((x) => live || !x.off) : [], grips = []
+    for (const e of spread([...near, ...marks, ...mine].map((x) => ({ y: Math.max(T, Math.min(H - B, py(x.p))), x })), pl ? 20 : 17, T + 4, H - B)) {
       const { p, t, k } = e.x, va = k === 'va', tone = va ? 'var(--accent)' : k === 'stop' ? 'var(--down)' : k === 'add' ? 'var(--up)' : 'var(--ink3)'
+      if (e.x.own) {
+        const X = end + 6, w = Math.min(W - X, 134), y = f1(e.y), far = e.x.off; if (live && !far) grips.push({ k, x: from, y: e.y - 7, w: x1 - from, h: 14 }); grips.push({ k, x: X, y: e.ly - 10, w, h: 20 })
+        svg += `<g class="tk ${k}">${far ? '' : `<line x1="${L}" x2="${end}" y1="${y}" y2="${y}" class="far"/>${live ? `<line x1="${f1(from + 2)}" x2="${f1(x1)}" y1="${y}" y2="${y}"/>` : ''}`}<path d="M${end} ${y}L${X} ${f1(e.ly)}" class="lead"/><rect x="${X}" y="${f1(e.ly - 9)}" width="${w}" height="18" rx="3"/><text x="${X + 5}" y="${f1(e.ly + 4)}"><tspan class="b">${far}${slim ? App.num(p, p >= 1e3 || (far && p >= 100) ? 0 : p >= 100 ? 1 : 2) : App.num(p, p >= 1e4 ? 0 : 2)}</tspan><tspan dx="${slim ? 4 : 6}">${t}</tspan></text>${slim || k === 'buy' ? '' : `<text x="${X + w - 5}" y="${f1(e.ly + 4)}" text-anchor="end">${App.pc(100 * (p / pl.buy - 1), 1)}</text>`}</g>`; continue
+      }
       svg += `<line x1="${L}" x2="${end}" y1="${f1(e.y)}" y2="${f1(e.y)}" class="lv${va ? ' va' : ''}" style="stroke:${tone}"/><path d="M${end} ${f1(e.y)}L${end + 10} ${f1(e.ly)}" class="lead"/><text x="${end + 14}" y="${f1(e.ly + 4)}" class="lvt${va ? ' va' : ''}"><tspan class="b">${va ? C.price(p) : App.num(p, p % 1 && p < 1e3 ? (p < 20 ? 2 : 1) : 0)}</tspan>${slim && !va && !tags ? '' : `<tspan dx="${slim ? 4 : 7}">${esc(t)}</tspan>`}</text>`
     }
-    return { svg, hover: (mx, my) => {
+    return { svg, grips, scale: { top: T, bottom: H - B, lo, hi }, hover: (mx, my) => {
       const at = my > T && my < H - B ? lo + (1 - (my - T) / (H - T - B)) * (hi - lo) : null, across = nil(at) ? '' : `<line x1="${L}" x2="${end}" y1="${f1(my)}" y2="${f1(my)}" class="cross"/><rect x="0" y="${f1(my - 9)}" width="${L - 3}" height="18" rx="3" class="tag"/><text x="${L - 6}" y="${f1(my + 4)}" class="tagt" text-anchor="end">${App.num(at, top < 20 ? 2 : 1)}</text>`
       if (vp && mx > x1 + 6) {
         const i = nil(at) ? -1 : row(at); if (!vp.v[i]) return { mark: across, tip: null }; const p = vp.lo + i * vp.step
         return { mark: across, tip: `<h6>${$t('{0} 至 {1}', C.price(p), C.price(p + vp.step))}</h6><p>${$t('占{0}成交 {1}%', vp.n, App.num((100 * vp.v[i]) / vp.all, 1))}</p><p>${{ poc: $t('POC，成交最多的價位'), in: $t('價值區內'), out: $t('價值區外') }[kind(i)]}</p>` }
       }
+      if (live && mx > from) return { mark: across, tip: pl.tip }
       const d = Math.max(i0, Math.min(i1 - 1, Math.floor(a + (mx - L) / each))), q = list.find((c) => c[0] <= d && d <= c[1]); if (!q) return null
       const [p, z, , h, l, c] = q, was = rows[p - 1]?.[4], X = f1(px((p + z) / 2)), r = (n, v) => C.row('', n, v)
       return { mark: `<line x1="${X}" x2="${X}" y1="${T}" y2="${H - B}" class="cross"/>${across}`, tip: `<h6>${App.ymd(rows[z][0])}${weekly ? ` ${$t('當週')}` : $t('（{0}）', App.weekday(rows[z][0]))}</h6>${r($t('收'), `${App.num(c)} ${was ? App.chg(100 * (c / was - 1)) : ''}`)}${r($t('高'), App.num(h))}${r($t('低'), App.num(l))}${lines.filter((s) => !nil((s.week ?? s.v)[z])).map((s) => C.row(s.c, s.n, App.num((s.week ?? s.v)[z]))).join('')}` }

@@ -1,6 +1,7 @@
 // The week in numbers, as text: what `scan` prints, and what the written analysis should be based on.
 import * as D from './store.mjs'
 import { judge } from './cond.mjs'
+import '../../assets/plan.js'
 
 const sg = (x, d = 2) => (x === null || x === undefined ? '—' : `${x > 0 ? '+' : ''}${x.toFixed(d)}`), pc = (x, d = 2) => (x === null || x === undefined ? '—' : `${sg(x, d)}%`)
 const Q = { lead: '領先', weak: '轉弱', lag: '落後', imp: '改善' }, STATE = { washout: '洗盤（高過20日線的不到20%）', weak: '弱（高過50日線的少於40%）', mixed: '中性（40%至65%）', strong: '強（多於65%）' }
@@ -33,6 +34,7 @@ export const brief = (w) => {
   p(`[主題] `, s.themes.map((x) => `${x.g} ${x.k}/${x.n}（四週前 ${x.k4}）`).join('、'))
   const strict = s.stocks.filter((x) => x.rs1 >= 93 && x.rs3 >= 93 && (x.rs6 ?? 0) >= 93 && x.adr >= 2.5)
   p(`[領先股] 共 ${s.stocks.length} 檔，本週新入 ${s.fresh}、跌出 ${s.gone.length}；三段RS都≥93且日波幅≥2.5%的 ${strict.length} 檔：${strict.slice(0, 25).map((x) => `${x.s}(${x.i}${x.wks === 1 ? '，新' : ''})`).join('、')}`)
+  const near = (k) => { const l = s.stocks.filter((x) => Plan.ready[k](x.av)); return `${l.length} 檔${l.length ? `：${l.slice(0, 30).map((x) => x.s).join('、')}` : ''}` }; if (s.stocks.some((x) => x.av)) p(`[領先股裡可以等的買點] 均線密集（10、20、50 日線相距 1 個日波幅以內，收市就在旁邊）${near('tight')}；三條均線排好、價格回到均線旁邊 ${near('back')}`)
   const R = s.read; p(`\n[利率與信用] `, [['10Y', '10年期'], ['2Y', '2年期'], ['30Y', '30年期'], ['REAL10', '10年期實質'], ['HY', '高收益利差'], ['IG', '投資級利差'], ['VIX', 'VIX'], ['VIX3M', 'VIX3M'], ['DXY', '美元指數'], ['BRENT', '布蘭特'], ['BTC', '比特幣']].filter((x) => R[x[0]]).map(([a, n]) => `${n} ${R[a][0]}（上週 ${R[a][1]}、四週前 ${R[a][2]}${R[a][3] !== s.asof ? `，資料到 ${R[a][3].slice(5)}` : ''}）`).join('、'))
   const ser = D.loadSeries(), f = ser?.fed?.find((x) => x.w === w), f1 = ser?.fed?.find((x) => x.w === prev); if (f) p(`[Fed 會議機率，用聯邦基金期貨計，現時 ${f.lo}-${f.lo + 25}] `, f.m.slice(0, 4).map(([d, o]) => `${d}：${Object.entries(o).map(([a, b]) => `${a}-${+a + 25} ${b}%`).join('、')}`).join('；'), f1 ? `；上週 ${f1.m[0][0]}：${Object.entries(f1.m[0][1]).map(([a, b]) => `${a}-${+a + 25} ${b}%`).join('、')}` : '')
   if (ser?.pc) { const a = ser.pc.e.slice(-10), b = ser.pc.t.slice(-10), m = (x) => (x.reduce((q, y) => q + y, 0) / x.length).toFixed(2); p(`[Put/Call] ${ser.pc.d.at(-1)}：個股 ${ser.pc.e.at(-1)}（10日平均 ${m(a)}）、全部 ${ser.pc.t.at(-1)}（10日平均 ${m(b)}）`) }

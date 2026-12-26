@@ -77,7 +77,7 @@
   const grow = () => { const el = $('.chart', card), h = el && Math.round(innerHeight - el.getBoundingClientRect().top - 12); if (el && h !== App.tall) { App.tall = h; put() } }
   addEventListener('resize', () => { if (App.tall && card.open) grow() })
   const step = (n) => { const i = row.i + n; if (!n) return card.close(); if (i < 0 || i >= row.list.length) return; flip(i); (card.querySelector(`[data-step="${n}"]:enabled`) ?? card.querySelector('[data-step="0"]')).focus({ preventScroll: true }) }
-  card.addEventListener('close', () => { if (card.open) return; hide(); App.tall = 0; card.classList.remove('tall'); document.body.append(tip); card.innerHTML = ''; Charts.sweep() })
+  card.addEventListener('close', () => { if (card.open) return; hide(); App.tall = 0; card.classList.remove('tall'); document.body.append(tip); card.innerHTML = ''; App.plan = null; Charts.sweep() })
   card.addEventListener('scroll', () => hide()); card.addEventListener('click', (ev) => { if (ev.target === card) card.close() }) // beside it
 
   // ---- clicks
@@ -95,6 +95,10 @@
     else if (d.tall !== undefined) tall(!App.tall)
     else if (d.step) step(+d.step)
     else if (d.span) { const v = App.views[d.view]; App.set(d.key, d.span); home(Object.assign(v, { on: d.span, span: +d.days })) }
+    else if (d.planon !== undefined) { App.set('plan', !App.ui('plan', true)); put(); if (App.tall) grow(); $('[data-planon]', card).focus({ preventScroll: true }) }
+    else if (d.line) { App.set('line', +d.line); App.plan.clear(); replan() }
+    else if (d.unplan !== undefined) { App.plan.clear(); replan() }
+    else if (d.mine !== undefined) { App.plan.set('buy', App.plan.close); replan() }
     else if (d.zoom !== undefined) { zoom(!App.zoom); draw(true); if (!App.zoom) scrollTo(0, back); $('[data-zoom]').focus({ preventScroll: true }) }
     else if (d.rest !== undefined) { el.closest('.in').classList.add('full'); hide() }
     else if (d.more) { App.set(`more-${d.more}`, +d.n); again(el) }
@@ -106,11 +110,13 @@
   document.addEventListener('change', async (ev) => {
     const el = ev.target; if (el.id === 'pickw') location.hash = `${el.value}/${cur.tab}`
     else if (el.closest('#lang')) { App.set('lang', el.value); await speak(el.value); route() }
+    else if (el.dataset.price) { const n = parseFloat(el.value.replace(/[^\d.]/g, '')), bad = App.plan.set(el.dataset.price, n); replan(bad && { k: el.dataset.price, v: el.value, t: bad }) }
+    else if (el.dataset.risk !== undefined) { App.set('risk', parseFloat(el.value.replace(/[^\d.]/g, '')) || 0); replan() }
     else if (el.dataset.done) { const k = `done-${el.dataset.done}`, i = +el.dataset.i, l = App.ui(k, []); App.set(k, el.checked ? [...l, i] : l.filter((q) => q !== i)) }
     else if (el.tagName === 'SELECT' && el.dataset.ui) { App.set(el.dataset.ui, el.value); again(el) }
   })
   document.addEventListener('input', (ev) => { const el = ev.target; if (el.type !== 'search') return; App.set(el.dataset.ui, el.value); const at = el.selectionStart; again(el); const n = document.querySelector(`input[data-ui="${el.dataset.ui}"]`); n.focus(); n.setSelectionRange(at, at) })
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && App.zoom) return $('[data-zoom]').click(); if (card.open) { if (ev.key === 'Escape' && App.tall) { ev.preventDefault(); return tall(false) } const n = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (n) { ev.preventDefault(); step(n) } return } if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const b = $(ev.key === 'ArrowLeft' ? '#when button:first-of-type' : ev.key === 'ArrowRight' ? '#when button:last-of-type' : '#none'); if (b && !b.disabled) { ev.preventDefault(); b.click() } })
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && App.zoom) return $('[data-zoom]').click(); if (card.open) { if (ev.key === 'Escape' && App.tall) { ev.preventDefault(); return tall(false) } const n = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (n && ev.target.tagName !== 'INPUT') { ev.preventDefault(); step(n) } return } if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const b = $(ev.key === 'ArrowLeft' ? '#when button:first-of-type' : ev.key === 'ArrowRight' ? '#when button:last-of-type' : '#none'); if (b && !b.disabled) { ev.preventDefault(); b.click() } })
 
   // ---- charts that can be moved through: drag one to the side; zoom with the wheel or two fingers; a double click brings the chosen stretch back.
   // On the page the wheel scrolls, until the chart has been clicked. It is the page's again once the pointer leaves the chart. In a close-up, over the whole window or with Ctrl the wheel zooms at once.
@@ -134,6 +140,25 @@
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => { held.get(e.pointerId)?.el.classList.remove('drag'); held.delete(e.pointerId) })
   document.addEventListener('dblclick', (e) => { const el = chartAt(e); if (el) home(Charts.viewOf(el)) })
 
+  // ---- the trade plan of a close-up: its prices are typed in under the chart, or dragged up and down on it
+  /** Brings a part of the page up to date in place, so that a field keeps the cursor and a button its click. a: what is there, b: what it should be. */
+  const morph = (a, b) => {
+    if (a.nodeType === 3) { if (a.data !== b.data) a.data = b.data; return }
+    for (const { name, value } of b.attributes) if (a.getAttribute(name) !== value) a.setAttribute(name, value); for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name)
+    if (a.tagName === 'INPUT') { a.value = b.getAttribute('value') ?? ''; return }
+    const p = [...a.childNodes], q = [...b.childNodes]; if (p.length === q.length && p.every((c, i) => c.nodeName === q[i].nodeName)) p.forEach((c, i) => morph(c, q[i])); else a.innerHTML = b.innerHTML
+  }
+  /** Shows the plan as it is now. slip: a price that was refused, {k, v: what was typed, t: why}. */
+  const replan = (slip = null) => { App.plan.slip = slip; hide(); redraw(App.views.card); const now = $('[data-live="cardP"] > div', card), t = document.createElement('template'); if (now) { t.innerHTML = App.live.cardP(); morph(now, t.content.firstElementChild) } }
+  let pull = null, later = 0
+  document.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest?.('.grip'); if (!g || e.button) return; e.preventDefault(); e.stopPropagation(); hide()
+    const el = g.closest('.chart'), k = g.dataset.k, v = Charts.viewOf(el), at = Charts.scaleOf(el); v.hold = at; g.setPointerCapture(e.pointerId); el.classList.add('pull') // the scale stands still until it is let go
+    pull = { id: e.pointerId, el, k, v, at, y: Math.max(at.top, Math.min(at.bottom, at.top + ((at.hi - App.plan.now()[k]) / (at.hi - at.lo)) * (at.bottom - at.top))) - e.clientY }
+  }, true)
+  document.addEventListener('pointermove', (e) => { if (pull?.id !== e.pointerId) return; const { at, k, y } = pull, p = Charts.priceAt(at, y + e.clientY); if (!App.plan.set(k, p)) later ||= requestAnimationFrame(() => { later = 0; if (App.plan) replan() }) })
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => { if (pull?.id !== e.pointerId) return; const { el, v } = pull; pull = null; delete v.hold; el.classList.remove('pull'); if (App.plan) replan() })
+
   // charts inside a closed row have no width yet, and those of the holdings no files either
   document.addEventListener('toggle', async (ev) => {
     if (!ev.target.open) return; Charts.mount(ev.target); const box = $('[data-live^="h-"]', ev.target), s = box?.dataset.live.slice(2); if (!box || $('.chart', box)) return
@@ -145,7 +170,8 @@
   const hide = () => { tip.hidden = true; if (on) { Charts.leave(on); on = null } }
   const show = (html, e) => { tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight, x = e.clientX + 16 + w > innerWidth ? e.clientX - w - 14 : e.clientX + 16; tip.style.left = `${Math.max(6, x)}px`; tip.style.top = `${Math.max(6, Math.min(innerHeight - h - 6, e.clientY - h / 2))}px` }
   const move = (e) => {
-    if (held.get(e.pointerId)?.go) return
+    if (held.get(e.pointerId)?.go || pull) return
+    if (e.target.closest?.('.grip')) { const c = e.target.closest('.chart'); Charts.leave(c); on = c; return show(`<p>${$t('上下拖動可以改價')}</p>`, e) }
     const c = e.target.closest?.('.chart'), t = e.target.closest?.('[data-tip]'), w = e.target.closest?.('#ribbon rect[data-w]'); if (on && on !== c) Charts.leave(on); on = c
     if (c) { const h = Charts.hover(c, e); return h ? show(h, e) : void (tip.hidden = true) }
     if (w) { const i = W.long.w.indexOf(w.dataset.w), q = W.toc.weeks.find((k) => k.w === w.dataset.w), s = W.long.v; return show(`<h6>${ymd(w.dataset.w)}</h6>${Charts.row('', 'SPY', `${num(s.spy[i])} ${App.chg(100 * (s.spy[i] / s.spy[i - 1] - 1))}`)}${Charts.row('', $t('站上 50 日線'), `${num(s.p50[i], 0)}%`)}${q ? `<p>${App.txt(App.gist(q))}</p>` : ''}`, e) }

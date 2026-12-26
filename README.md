@@ -16,9 +16,15 @@ If another computer made the update, run `git pull` first, then refresh the page
 
 The menu at the top right switches between Chinese and English, and the browser remembers your choice.
 
-The overview has a daily chart with two tabs, SPY and QQQ, each with its key levels and a volume profile with VAH, POC and VAL. The lines are the 20-day (blue), 50-day (green), 30-week (orange) and 200-day (purple) averages. Buttons choose one month to five years. Drag the chart to move it, click it and scroll to zoom (two fingers on a phone), and double-click to go back. The volume profile follows the days on screen. **Full screen** opens the chart over the whole window: the left and right arrow keys change the week, and Esc closes it.
+The overview has a daily chart with two tabs, SPY and QQQ, each with its key levels and a volume profile with VAH, POC and VAL. The lines are the 10-day (black, white in the dark theme), 20-day (blue), 50-day (green), 30-week (orange) and 200-day (purple) averages. Buttons choose one month to five years. Drag the chart to move it, click it and scroll to zoom (two fingers on a phone), and double-click to go back. The volume profile follows the days on screen. **Full screen** opens the chart over the whole window: the left and right arrow keys change the week, and Esc closes it.
 
 On the overview, market, rotation, leaders and holdings pages, click any stock or ETF to see its chart and numbers up close. On the rotation page, open a sector, an industry or a theme first to see its stocks. The chart has up to two years and works like the one on the overview, except that it zooms without a click first. The left and right arrow keys go to the next one in the list and keep the same stretch of time, also in full screen. Esc closes it.
+
+The enlarged chart has a trade plan: an entry, a stop (SL) and two targets (TP1, TP2), drawn after the last day and listed below. The rules follow Martin Luk's pullback entries and never chase a breakout. The entry is the nearest of the 10, 20 and 50-day averages below the price, and the stop is half an average daily range away, 5% at most. If the three averages sit close together, the entry is the highest of them and the stop goes below all three. Otherwise a stock under its 50-day average has no plan. For a holding, the stop and add line of the week's report are used where it has them.
+
+Type in another price, or drag its tag on the chart. Fill in the most you want to lose to get the number of shares. Your changes stay in that browser, and **Reset** brings the rules back. Followed blindly over eleven years the rules came out about even, so a plan only settles what a mistake costs. It is not investment advice.
+
+On the leaders page, **Averages tight** and **Back at an average** list the stocks that are closest to such an entry.
 
 The charts on the market page and the rotation map can be dragged and zoomed too.
 
@@ -140,9 +146,15 @@ Historical statistics and personal research notes, not investment advice.
 
 右上角的選單可以切換中文和英文，瀏覽器會記住你的選擇。
 
-總覽的日線圖有 SPY 和 QQQ 兩個分頁，各有關鍵價位和成交量分布，標明 VAH、POC、VAL。四條線是 20 日線（藍）、50 日線（綠）、30 週線（橙）和 200 日線（紫）。按鈕可以選一個月到五年。拖動圖可以左右移，點一下圖再捲動可以縮放（手機用兩指），連點兩下還原。成交量分布會跟著圖上的日子重新計算。按「全螢幕」，圖會鋪滿整個視窗：左右方向鍵換週，Esc 退出。
+總覽的日線圖有 SPY 和 QQQ 兩個分頁，各有關鍵價位和成交量分布，標明 VAH、POC、VAL。五條線是 10 日線（黑色，深色模式是白色）、20 日線（藍）、50 日線（綠）、30 週線（橙）和 200 日線（紫）。按鈕可以選一個月到五年。拖動圖可以左右移，點一下圖再捲動可以縮放（手機用兩指），連點兩下還原。成交量分布會跟著圖上的日子重新計算。按「全螢幕」，圖會鋪滿整個視窗：左右方向鍵換週，Esc 退出。
 
 總覽、大市、輪動、領先股、持倉五頁，點任何一檔股票或 ETF 都會放大，看走勢圖和詳細數字。輪動頁先點開板塊、行業或主題，就看到裡面的股票。圖最多有兩年，用法和總覽的圖一樣，只是不用先點，直接捲動就可以縮放。左右方向鍵換名單裡的下一檔，時間範圍不變，全螢幕時也可以。Esc 關閉。
+
+放大的圖有交易計劃：買入、停損（SL）和兩個停利位（TP1、TP2），畫在最後一天的右邊，下面列出數字和做法。規則參考 Martin Luk 的回檔買法，不追突破：買入價是收市價下方最近的一條 10、20 或 50 日線，停損是半個日波幅，最多 5%。三條均線靠得很近時，買入價是最高的一條，停損放在三條下面。除此以外，收市在 50 日線下面就沒有計劃。持倉有失效線或加碼線時，用週報的。
+
+可以直接改數字，也可以拖動圖上的標籤。填「最多虧」會算出股數。改過的數字只留在那個瀏覽器，按「還原」就回到規則。這套規則用十一年日線機械照做，大致不賺不賠，所以計劃只是先定好虧多少，不是投資建議。
+
+領先股頁的「均線密集」和「回到均線」兩個按鈕，列出最接近這種買點的股票。
 
 大市頁的圖和輪動圖也可以拖動和縮放。
 
