@@ -16,17 +16,18 @@
 - 某個來源取不到時，寫進 `missing`，讓頁面和終端機都說出來，不要用舊數字或猜測補上。只有股票名單、財報日、ETF 比重和營收增長可以沿用上次，並且要註明「沿用上次」。
 - 平日的更新是 `.github/workflows/daily.yml`，跑 `scan --daily`：不問 Nasdaq（不回應 GitHub 的機器）和 SEC，股票名單讀 `universe.json`，營收讀 `revenue.json`，財報日用上次的。GitHub 用自己的權杖推上去的 commit 不會觸發網頁更新，所以最後一步要叫 Pages 重建。
 - 還沒結束的一週，`scan.js` 有 `part: 1`，每天整份重寫；`quick: 1` 是平日的那一種，週末的完整掃描一定會取代它。`new`、`english`、`check` 都不碰還沒結束的一週。
-- 最新一週沒有週報時，頁面用上一份：`assets/app.js` 的 `carried` 留下計劃、價位、條件、持倉和之後的行事曆，拿走只講那一週的文字，`x.carry` 是那份週報的日期。總覽這時顯示 `assets/tabs.js` 的 `today`。
+- 最新一週沒有週報時，頁面用上一份：`assets/app.js` 的 `carried` 留下計劃、價位、條件、觀察名單和之後的行事曆，拿走只講那一週的文字，`x.carry` 是那份週報的日期。總覽這時顯示 `assets/tabs.js` 的 `today`。
 - 逐日的數字：`series.js` 的 `d` 有 11 個板塊站上 20 日線的比例（用 ETF 代號做名稱），`scan.js` 的 `rrgd` 是最近十天的每日輪動圖，`d1` 是一日漲跌。
 - `data/universe.json` 和 `data/members.json` 的格式不要改（每行五欄），使用者另一個程式會從 GitHub 讀這兩個檔。
 - 總覽的日線圖讀 `data/days.js`：SPY 和 QQQ 五年的每一天，連同每個價位的成交量。只有總覽會載入。格式、成交量分布和 30 週線的算法都在 `assets/volume.js`，頁面和 `scripts/` 共用同一份。
 - 股票和 ETF 的走勢圖讀 `data/prices/`：每檔兩年日線，按代號分到 48 個檔案（`Volume.shelf`），點開時只載入那一個。日線用 `assets/volume.js` 的 `pack` 和 `unpack` 壓縮。這批檔案只留最近兩年，所以愈舊的週，圖能往前看的日子愈少。
-- 成交量分布跟著圖上的日子，在頁面上用日線估算（`Volume.rough`），估算的要標「約數」。持倉和領先股另外讀 `data/weeks/日期.charts.js`：`scripts/lib/calc.mjs` 的 `stockProfile` 用小時線算好最近六個月，圖剛好是那六個月就直接用，其他範圍拿它修正估算（`Volume.known`）。
+- 成交量分布跟著圖上的日子，在頁面上用日線估算（`Volume.rough`），估算的要標「約數」。觀察名單和領先股另外讀 `data/weeks/日期.charts.js`：`scripts/lib/calc.mjs` 的 `stockProfile` 用小時線算好最近六個月，圖剛好是那六個月就直接用，其他範圍拿它修正估算（`Volume.known`）。
 - 可以拖動和縮放的圖都共用一套：`assets/tabs.js` 的 `stretch` 決定顯示哪一段，記在 `App.views`；手勢在 `assets/app.js`；`Charts.twins` 讓同一段的圖一起動。個股的圖都用 `daily`，不要另外寫一種。
 - 放大圖的交易計劃：規則全部在 `assets/plan.js`，頁面和 `scripts/` 共用。`assets/tabs.js` 的 `planOf` 把規則、週報的失效線和加碼線、使用者改過的數字合在一起，`planBox` 是圖下面那一塊，圖上的標籤和拖動在 `Charts.days` 和 `assets/app.js`。使用者改過的數字只存在瀏覽器，不要寫進 repo。
 - 使用者不追突破，只在回檔到均線、或均線密集時買。規則參考 Martin Luk 的回檔買法：他用 9、21、50 日 EMA，等股價跌回來再轉強才買，停損放在當天低點，不超過半個日波幅，每筆風險是戶口的 0.3%。他的名字只記在這裡，頁面、README、更新紀錄和週報都不要寫，直接寫買入點就好。改交易計劃的規則前要先用歷史數據試過，結果寫在頁尾「交易計劃的測試」，好壞都寫。
 - `scan.js` 每檔領先股的 `av` 是它和 10、20、50 日線的位置（`Plan.short`）：`[均線相距, 離下面最近一條多遠, 三條排好, 密集, 當天出現買點]`，用來篩「均線密集」「回到均線」和「出現買點」。波動極小的（多數是被收購）是 `null`。
 - 「出現買點」（`Plan.turn`）是最後一天照前一天的計劃走到了：盤中跌到買入價，收市站回上面。條件在 `Plan.met`，回測用的 `Plan.trade` 也是同一套，改了要一起重算 `av`。
+- `tradingview/buy_points.pine` 是同一套規則的 TradingView 版本，改了 `assets/plan.js` 的規則要一起改。下週計劃頁的「複製給 TradingView」在 `assets/tabs.js` 的 `tv`，交易所來自 `scan.js` 每檔領先股的 `x`。
 - 下週計劃頁最上面的表是 `assets/tabs.js` 的 `chances` 和 `buys`。表和放大圖的計劃都用 `kept`（該週 `charts.js` 的日線）算，兩邊的數字必須一樣。
 - 「買點的成績」讀 `data/record.js`：每行是一次買點 `[日期, 代號, 均線密集, 買入, 停損, 賣出日或空白, 到過幾個停利, 結果 R]`。`scripts/lib/build.mjs` 的 `record` 每次掃描接著寫：已經賣出的不再改，還拿著的重算。買賣規則是 `Plan.turn` 和 `Plan.follow`，改了規則就要刪掉這個檔重新補算，並在更新紀錄寫明。
 - 財報日在 `scan.js` 的 `earn`：`{to: 日曆查到哪一天, d: {日期: '代號< 代號> 代號'}}`，`<` 是盤前，`>` 是盤後，只留頁面上有的股票。頁面用 `reports` 讀，圖上是 `Charts.days` 的 `event`。取不到就沿用上次的。

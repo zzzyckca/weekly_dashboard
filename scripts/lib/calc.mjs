@@ -20,6 +20,8 @@ export const SECTORS = [
 ]
 const GICS = new Set(SECTORS.map((s) => s[0]))
 // Stocks outside the S&P 500 only carry Nasdaq's sector names.
+/** Exchanges as TradingView names them, by the short names in Yahoo's answers. */
+const VENUE = { NMS: 'NASDAQ', NGM: 'NASDAQ', NCM: 'NASDAQ', NYQ: 'NYSE', ASE: 'AMEX', PCX: 'AMEX' }
 const NASDAQ_TO_GICS = { Technology: 'Information Technology', Finance: 'Financials', Telecommunications: 'Communication Services', 'Basic Materials': 'Materials' }
 export const sectorName = (g) => SECTORS.find((s) => s[0] === g)?.[3] ?? g ?? ''
 
@@ -285,7 +287,7 @@ export const buildMarket = ({ bars, ix, members, info, themes, revenue }) => {
       let wks = 1; while (wks < weekEnds.length - 1 && wks < 26 && leaders(back(wks)).has(k)) wks++
       let nd = 1; while (nd < 20 && leaders(t - nd).has(k)) nd++ // sessions on the list without a break
       const rs = rk.map((q) => q.get(k)), ok = rs.filter((x) => x !== undefined), rev = revenue?.(k, ix[t])
-      return { s: k, n: i.name, i: i.industry ?? '', g: sectorName(sectorOf(k)), c: r2(s.c[t]), d1: r2(pct(s.c[t], before(s.c, t))), w: r2(pct(s.a[t], s.a[w1])), rs1: Math.floor(rs[0]), rs3: Math.floor(rs[1]), rs6: rs[2] === undefined ? null : Math.floor(rs[2]), rs: r1(ok.reduce((a, b) => a + b, 0) / ok.length), off: r1(pct(s.a[t], s.hi[t])), dd: r1(100 * dd), adr: r1((100 * adr) / m), av, dv: Math.round(dv / dm / 1e6), wks, nd, sp: inSpx(k, t) ? 1 : 0, rev: rev?.yoy ?? null, q: rev?.q ?? null }
+      return { s: k, n: i.name, i: i.industry ?? '', g: sectorName(sectorOf(k)), c: r2(s.c[t]), d1: r2(pct(s.c[t], before(s.c, t))), w: r2(pct(s.a[t], s.a[w1])), rs1: Math.floor(rs[0]), rs3: Math.floor(rs[1]), rs6: rs[2] === undefined ? null : Math.floor(rs[2]), rs: r1(ok.reduce((a, b) => a + b, 0) / ok.length), off: r1(pct(s.a[t], s.hi[t])), dd: r1(100 * dd), adr: r1((100 * adr) / m), av, dv: Math.round(dv / dm / 1e6), wks, nd, sp: inSpx(k, t) ? 1 : 0, rev: rev?.yoy ?? null, q: rev?.q ?? null, ...(VENUE[bars.get(k).x] ? { x: VENUE[bars.get(k).x] } : {}) }
     }).filter(Boolean).sort((a, b) => b.rs - a.rs)
     const gone = [...prev].filter((k) => !L.has(k)).map((k) => ({ s: k, n: info.get(k).name, i: info.get(k).industry ?? '', c: r2(S.get(k).c[t]), w: r2(pct(S.get(k).a[t], S.get(k).a[w1])) })).sort((a, b) => a.w - b.w)
     const gridWeeks = weekEnds.slice(-26)
@@ -352,7 +354,7 @@ export const scanEtfs = ({ list, bars, ix, t, weekEnds, tail = 8 }) => {
   return { rows, rrg, rrgd, late, get }
 }
 
-// ---- one ticker for the holdings page and index table ---------------------------------------
+// ---- one ticker for the watchlist and the index table ---------------------------------------
 
 const mean = (x, t, n) => { let s = 0; for (let i = t - n + 1; i <= t; i++) { if (!(x[i] === x[i])) return NaN; s += x[i] } return s / n }
 /** Price-based numbers (as quoted, dividends not added back) for the week that ends on day t. */

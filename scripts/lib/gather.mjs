@@ -43,7 +43,7 @@ export const gather = async ({ say, week, day, putCallFrom, known, quick, also =
   const list = asked.filter((r) => r.liquid || inside.has(r.s)), keep = new Set(['SPY', ...inside, ...also, ...list.map((r) => r.s)]); for (const k of bars.keys()) if (!keep.has(k)) bars.delete(k)
   say(`    ${bars.size} 檔，到 ${bars.get('SPY').d.at(-1)}${lap()}`)
 
-  say('3/6 ETF、持倉、期貨（Yahoo）')
+  say('3/6 ETF、觀察名單、期貨（Yahoo）')
   const fed = Array.from({ length: 14 }, (_, k) => B.zq(addMonths(day.slice(0, 7), k))), need = [...etfList.map((e) => e.y ?? e.s), ...watch.map((w) => w.y ?? w.t), ...B.INDEX, ...B.EXTRA].filter((s) => !bars.has(s))
   const etf = await X.yahoo([...need, ...fed]), long = await X.yahoo(B.LONG, { range: '10y', size: 4 }); for (const m of [bars, etf, long]) B.addPayouts(m, config('payouts.json'))
   const none = [...new Set(need)].filter((s) => !etf.has(s)); if (none.length) missing.push(none.length > 12 ? `Yahoo ${none.length} 檔 ETF` : `Yahoo：${none.join('、')}`); if (!fed.some((s) => etf.has(s))) missing.push('聯邦基金期貨')

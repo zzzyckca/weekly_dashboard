@@ -196,9 +196,9 @@ WEEKLY.report("2026-10-02", {
     "tag": "Space",
     "fact": "10/2 SpaceX首次將Starship送入地球軌道,並成功部署船上全部26顆Starlink V3衛星(上升階段有一具引擎失效);同時在不到13小時內完成Crew-13載人送抵ISS、Transporter-18(130個酬載)與NROL-97三趟任務,並回收助推器。SPCX單日漲7.35%收158.96、單週 +6.91%,成交1.19億股為兩週最大量,完全收復9/24約3.28億股解禁的跌幅。",
     "why": "入軌與酬載部署是Starship由測試轉入商業營運的關鍵門檻,直接提高Starlink V3的部署速率與單位成本優勢,為SpaceX約1.65兆美元的估值提供營運面支撐。",
-    "impact": "SPCX/SPXY基本面明確改善",
+    "impact": "SPCX基本面明確改善",
     "impactColor": "var(--accent-success)",
-    "action": "SPCX轉為持有並以本週低點145為失效線;SPXY因約50%備兌買權部位,急漲時上檔參與受限,維持觀望。"
+    "action": "SPCX轉為持有並以本週低點145為失效線。"
    },
    {
     "title": "TSLA Q3交付48.65萬輛超出共識約2.5萬輛,但年減2.1%",
@@ -853,15 +853,6 @@ WEEKLY.report("2026-10-02", {
      "trigger": "週五非農疲弱使十月升息機率由64%崩落至16%,配合Micron財報與NVDA新高,QQQ單日上漲1.19%收749.58;GEX顯示Zero Gamma 715.8、Call/Put Wall同在750,淨GEX約+139.8億美元/1%,現價緊貼Gamma牆",
      "invalid": "跌破 $715.8(Zero Gamma)",
      "watch": "750 Gamma牆能否突破、10月中下旬雲端業者財報"
-    },
-    {
-     "ticker": "SPXY",
-     "status": "Starship入軌推升SPCX,SPXY淨值回升至約17.20加元",
-     "risk": "約25%槓桿雙向放大SPCX波動;約50%部位賣出備兌買權,SPCX單日急漲7.35%時上檔參與受限",
-     "action": "觀望",
-     "trigger": "SPCX單週上漲6.91%至158.96(週低145.36),9/24約3.28億股解禁的賣壓已消化;SPXY於10/2發放每單位0.50加元配息(除息日9/28),淨值由9/25的16.53加元回升至約17.20加元",
-     "invalid": "SPCX跌破 $140",
-     "watch": "Starship後續任務頻率與十月配息維持度"
     },
     {
      "ticker": "SPY",

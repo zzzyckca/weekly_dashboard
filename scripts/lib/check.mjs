@@ -42,17 +42,17 @@ export const checkReport = (w) => {
 
   list(r.focus, 'focus', 3, 5).forEach((x, i) => { need(x, `focus[${i}]`, ['s', 'why', 'risk']); if (s && !s.stocks.some((q) => q.s === x.s)) bad(`focus[${i}] 的 ${x.s} 不在本週領先股名單`) })
 
-  const H = r.portfolio?.[0]?.holdings ?? [], want = D.loadWatch().tickers.filter((x) => x.holding).map((x) => x.t), got = H.map((h) => h.ticker)
-  for (const t of want) if (!got.includes(t)) bad(`持倉 ${t} 在 data/watchlist.json 裡，但文字檔沒有寫`)
-  for (const t of got) if (!want.includes(t)) hint(`文字檔有 ${t}，但 data/watchlist.json 裡不是持倉`)
+  const H = r.portfolio?.[0]?.holdings ?? [], want = D.loadWatch().tickers.map((x) => x.t), got = H.map((h) => h.ticker)
+  for (const t of want) if (!got.includes(t)) bad(`觀察名單的 ${t} 沒有寫`)
+  for (const t of got) if (!want.includes(t)) hint(`文字檔有 ${t}，但 data/watchlist.json 沒有`)
   for (const h of H) {
-    need(h, `持倉 ${h.ticker}`, ['status', 'action', 'risk', 'invalid', 'watch']); if (!KIND[h.kind]) bad(`持倉 ${h.ticker}.kind 只能是：${Object.entries(KIND).map(([a, b]) => `${a}（${b}）`).join('、')}`)
-    for (const k of ['stop', 'add']) if (h[k]) condition({ m: h.ticker, ...h[k] }, `持倉 ${h.ticker}.${k}`)
-    if (!h.stop) hint(`持倉 ${h.ticker} 沒有 stop，下週無法自動核對失效線`)
+    need(h, `觀察 ${h.ticker}`, ['status', 'action', 'risk', 'invalid', 'watch']); if (!KIND[h.kind]) bad(`觀察 ${h.ticker}.kind 只能是：${Object.entries(KIND).map(([a, b]) => `${a}（${b}）`).join('、')}`)
+    for (const k of ['stop', 'add']) if (h[k]) condition({ m: h.ticker, ...h[k] }, `觀察 ${h.ticker}.${k}`)
+    if (!h.stop) hint(`觀察 ${h.ticker} 沒有 stop，下週無法自動核對失效線`)
     const t = s?.tick?.[h.ticker]; if (!t) continue
     const x = /單週\s*([+-]?\d+(?:\.\d+)?)%/.exec(h.status), c = /收\s*(\d+(?:\.\d+)?)/.exec(h.status)
-    if (x && Math.abs(+x[1] - t.w) > 0.06) hint(`持倉 ${h.ticker} 寫單週 ${x[1]}%，掃描算出 ${t.w}%`)
-    if (c && Math.abs(+c[1] / t.c - 1) > 0.002) hint(`持倉 ${h.ticker} 寫收 ${c[1]}，掃描是 ${t.c}`)
+    if (x && Math.abs(+x[1] - t.w) > 0.06) hint(`觀察 ${h.ticker} 寫單週 ${x[1]}%，掃描算出 ${t.w}%`)
+    if (c && Math.abs(+c[1] / t.c - 1) > 0.002) hint(`觀察 ${h.ticker} 寫收 ${c[1]}，掃描是 ${t.c}`)
   }
 
   if (wordy.length) hint(`偏長的段落（字數／建議上限）：${wordy.join('、')}`)

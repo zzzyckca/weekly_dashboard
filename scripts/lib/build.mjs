@@ -83,7 +83,7 @@ export const dayRows = (px, { hours, fives } = {}, last) => {
   return px.d.map((d, i) => { const f = whole(i, fives), h = f ? null : whole(i, hours); return [d, r2(px.o[i]), r2(px.h[i]), r2(px.l[i]), r2(px.c[i]), ...(f ? ['f', ...C.dayVolume(f)] : h ? ['h', ...C.dayVolume(h)] : ['d', Math.round((px.v[i] || 0) / 1e4)])] }).filter((r) => r[0] <= last)
 }
 
-/** The stocks whose charts a week's page shows: its leaders, and every holding or watched one. Name on the page -> name at Yahoo. */
+/** The stocks whose charts a week's page shows: its leaders and the watchlist. Name on the page -> name at Yahoo. */
 export const charted = (ctx, scan) => new Map([...ctx.watch.filter((x) => scan.tick[x.t]).map((x) => [x.t, x.y ?? x.t]), ...scan.stocks.map((r) => [r.s, r.s])])
 /**
  * Their charts, for data/weeks/*.charts.js: {d: sessions, s: {name: {c, b, no, p}}}; c, b and no are the days (Volume.pack), p is the volume profile of the candles (stockProfile).

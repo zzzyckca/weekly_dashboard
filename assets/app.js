@@ -1,7 +1,7 @@
 // The shell: masthead with the 52-week ribbon, tabs, week switching, and every click and hover.
 (async () => {
   const { esc, num, pc, ymd, md, nil, $t, $n } = App, W = window.WEEKLY, $ = (s, r = document) => r.querySelector(s)
-  const TABS = () => [['overview', $t('總覽')], ['events', $t('事件')], ['market', $t('大市')], ['rotation', $t('輪動')], ['leaders', $t('領先股')], ['macro', $t('宏觀')], ['bubble', $t('泡沫評分')], ['holdings', $t('持倉')], ['plan', cur?.carry ? $t('本週計劃') : $t('下週計劃')], ['history', $t('歷史')]]
+  const TABS = () => [['overview', $t('總覽')], ['events', $t('事件')], ['market', $t('大市')], ['rotation', $t('輪動')], ['leaders', $t('領先股')], ['macro', $t('宏觀')], ['bubble', $t('泡沫評分')], ['watch', $t('觀察')], ['plan', cur?.carry ? $t('本週計劃') : $t('下週計劃')], ['history', $t('歷史')]]
   let cur = null, want = '', turn = 0 // want and turn: only the last click counts when files arrive out of order
 
   // ---- files: plain script tags, because a page opened from disk may not fetch. V: the version index.html asks for, the same for all
@@ -11,7 +11,7 @@
   const week = (w) => { const e = W.toc.weeks.find((q) => q.w === w); return !e ? Promise.resolve({}) : Promise.all([e.scan && once(`data/weeks/${w}.scan.js`), e.report && once(`data/weeks/${w}.report.js`), App.lang === 'en' && e.en && once(`data/weeks/${w}.report.en.js`)]).then(() => W.weeks[w] ?? {}) }
   /** A week's report in the language on screen; Chinese when there is no English for it. */
   const report = (q) => (App.lang === 'en' && q.report && q.english ? App.inEnglish(q.report, q.english) : q.report)
-  /** What of the last report still holds in a week that has none yet: the plan, its levels and conditions, the holdings and the dates to come. What it says about its own week does not. */
+  /** What of the last report still holds in a week that has none yet: the plan, its levels and conditions, the watchlist and the dates to come. What it says about its own week does not. */
   const carried = (r, s) => ({ ...r, notes: {}, dataNote: '', calendar: r.calendar?.filter((c) => c.d > (s?.asof ?? '')), macro: { ...r.macro, whatHappened: [], events: [], plan: [] }, tradingPlan: r.tradingPlan && { ...r.tradingPlan, lastWeekOutcome: null } })
 
   // ---- language: labels and pages are built again, then the page on screen is drawn again where it was
@@ -57,7 +57,7 @@
     if (tab === 'leaders' && e.stocks) stocks(e.w) // ready by the time one is clicked
     const last = from && report(was); card.close(); cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: last ? carried(last, now.scan) : report(now), carry: last ? from.w : null, PS: old.scan, PR: last ? undefined : report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
     // the week's own charts: ready by the time one is clicked, and the buy points are worked out from them, those of the reader's own from the price files
-    if (/leaders|holdings|plan/.test(tab)) { const l = [e.charts && charts(e.w), tab === 'plan' && W.toc.record && 'data/record.js', ...(tab === 'plan' ? Object.keys(App.ui('plans', {})).filter((s) => !leads(s)).flatMap((s) => [prices(s), 'data/names.js']) : [])].filter((f) => f && !done.has(f)); if (l.length) { await Promise.all(l.map(once)); if (mine === turn) fresh() } }
+    if (/leaders|watch|plan/.test(tab)) { const l = [e.charts && charts(e.w), tab === 'plan' && W.toc.record && 'data/record.js', ...(tab === 'plan' ? Object.keys(App.ui('plans', {})).filter((s) => !leads(s)).flatMap((s) => [prices(s), 'data/names.js']) : [])].filter((f) => f && !done.has(f)); if (l.length) { await Promise.all(l.map(once)); if (mine === turn) fresh() } }
   }
 
   /** Draws again the parts that had to wait for a file. */
@@ -70,7 +70,7 @@
 
   // ---- a stock or an ETF up close, and on to the next one in the list it was opened from
   const card = $('#card'); let row = null
-  /** The files with a symbol's days: five years of the few in data/days.js, two years of everything else, and for a leader or a holding also the week's own file. */
+  /** The files with a symbol's days: five years of the few in data/days.js, two years of everything else, and for a leader or a symbol of the watchlist also the week's own file. */
   const leads = (s) => cur.S.stocks.some((r) => r.s === s), prices = (s) => `data/prices/${Volume.nameOf(Volume.shelf(s))}.js`, days = (s) => (W.toc.days?.includes(s) ? ['data/days.js'] : [cur.e.charts && (leads(s) || W.toc.watch.some((r) => r.t === s)) && charts(cur.w), prices(s)].filter(Boolean))
   /** And with what the close-up says about it. */
   const files = (s) => [...new Set([...days(s), prices(s)]), ...(leads(s) || !cur.e.stocks || cur.S.etfs.some((r) => r.s === s) ? [] : lists(cur.w))], due = (l) => l.some((f) => !done.has(f))
@@ -167,7 +167,7 @@
   document.addEventListener('pointermove', (e) => { if (pull?.id !== e.pointerId) return; const { at, k, y } = pull, p = Charts.priceAt(at, y + e.clientY); if (!App.plan.set(k, p)) later ||= requestAnimationFrame(() => { later = 0; if (App.plan) replan() }) })
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => { if (pull?.id !== e.pointerId) return; const { el, v } = pull; pull = null; delete v.hold; el.classList.remove('pull'); if (App.plan) replan() })
 
-  // charts inside a closed row have no width yet, and those of the holdings no files either
+  // charts inside a closed row have no width yet, and those of the watchlist no files either
   document.addEventListener('toggle', async (ev) => {
     if (!ev.target.open) return; Charts.mount(ev.target); const box = $('[data-live^="h-"]', ev.target), s = box?.dataset.live.slice(2); if (!box || $('.chart', box)) return
     await Promise.all(days(s).map(once)); if (box.isConnected && !$('.chart', box)) { box.innerHTML = App.live[`h-${s}`](); Charts.mount(box); Charts.sweep() }

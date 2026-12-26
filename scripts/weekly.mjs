@@ -40,7 +40,7 @@ const scan = async () => {
 
   const s = B.scanWeek(ctx, week, { ...g.scanSrc, late: [] }); s.missing = g.missing; if (part) s.part = 1; if (opt.daily) s.quick = 1; s.built = new Date().toISOString()
   // which stocks lead is only known now, so what they traded inside each day comes last
-  const ask = [...new Set([...B.charted(ctx, s)].filter(([k]) => !g.charts[k]).map((e) => e[1]))], t0 = Date.now(); say('6/6 領先股、持倉的小時線（Yahoo）')
+  const ask = [...new Set([...B.charted(ctx, s)].filter(([k]) => !g.charts[k]).map((e) => e[1]))], t0 = Date.now(); say('6/6 領先股、觀察名單的小時線（Yahoo）')
   const hours = await hourly(ask, ctx.ix[Math.max(0, t + 1 - Volume.CANDLES)], last), none = ask.filter((q) => !hours.has(q)); if (none.length) g.missing.push(`Yahoo 小時線：${none.length > 12 ? `${none.length} 檔` : none.join('、')}（成交量分布改用日線估算）`)
   say(`    ${hours.size} 檔 ${((Date.now() - t0) / 1000).toFixed(0)} 秒`)
   const lost = g.missing.length ? `取不到：${g.missing.join('；')}${refused.size ? `。網站回應：${[...refused].map(([h, n]) => `${h} ${n || '沒有回應'}`).join('、')}` : ''}` : '所有來源都取到。'
@@ -48,7 +48,9 @@ const scan = async () => {
   if (had && !opt.force && had.asof === s.asof && !(had.quick && !opt.daily) && (had.missing?.length ?? 0) < s.missing.length + (opt.daily ? 1 : 0)) { const why = `這次有來源取不到（${s.missing.join('；')}），而 ${last} 之前已有較完整的掃描，所以保留舊檔。要覆寫就加 --force`; if (opt.daily) return say(why); stop(why) }
   const st = B.stockWeek(ctx, week, s, g.hold); s.earn = B.reports(g.earn, [...st.rows.map((r) => r[0]), ...ctx.mk.liquid, ...Object.keys(s.tick)]) ?? D.earnBefore(week) ?? undefined
   D.saveScan(week, s); D.saveDays(g.charts); D.saveCharts(week, B.chartWeek(ctx, week, s, hours, D.loadDays())); D.saveStocks(week, st); D.saveNames(ctx.info)
-  if (!known || week >= known.w.at(-1)) D.savePrices(B.priceBook(ctx, t, new Set([...st.rows.map((r) => r[0]), ...s.etfs.map((e) => e.s), ...Object.keys(s.tick)]))) // an older week needs nothing newer than what is there
+  if (!known || week >= known.w.at(-1)) { // an older week needs nothing newer than what is there
+    const rec = B.record(ctx, D.loadRecord(), t); D.saveRecord(rec); D.savePrices(B.priceBook(ctx, t, new Set([...st.rows.map((r) => r[0]), ...s.etfs.map((e) => e.s), ...Object.keys(s.tick), ...rec.rows.map((r) => r[1])])))
+  }
   // long-run series: prices, rates and ratios over ten years again; the market's own numbers only for the last few weeks, and the older ones stay as they were written
   const old = known && known.w.at(-1) > week ? null : known, from = known ? addDays(known.w.at(-1), -28) : '', all = ctx.decade.filter((f) => f <= week && f >= (known?.w[0] ?? '')), inner = new Set(ctx.ends.filter(([f], i) => i >= 52 && f >= from && f <= week).map((e) => e[0]))
   if (!known || old) {
@@ -56,7 +58,6 @@ const scan = async () => {
     const pc = [...(known?.pc?.d ?? []).map((d, i) => [d, known.pc.t[i], known.pc.e[i]]), ...g.pc].sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-520), cp = g.src.fred.get(B.FRED.cp)
     D.saveSeries({ ...m, d: D.mergeDaily(known?.d, B.dailySeries(ctx, i0, t)), pc: { d: pc.map((x) => x[0]), t: pc.map((x) => x[1]), e: pc.map((x) => x[2]) }, cp: cp ? { m: cp.map((x) => x[0].slice(0, 7)), v: cp.map((x) => x[1]) } : known?.cp, fed: [...(known?.fed ?? []).filter((x) => x.w !== week), ...(fed ? [fed] : [])].sort((a, b) => (a.w < b.w ? -1 : 1)).slice(-60) })
   }
-  if (!known || week >= known.w.at(-1)) D.saveRecord(B.record(ctx, D.loadRecord(), t))
   D.saveLists(g.lists); D.buildIndex()
   const fomc = g.cfg.fomc.at(-1); if (Date.parse(fomc) - Date.parse(last) < 200 * 864e5) say(`\n提醒：scripts/config.json 的 fomc 只到 ${fomc}，到 federalreserve.gov 查下一年的會議日期補上`)
   say('\n' + brief(week)); if (g.missing.length) say(`\n注意，這次${lost}`)

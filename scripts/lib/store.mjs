@@ -127,7 +127,7 @@ export const buildIndex = () => {
     weeks.push(o)
   }
   for (const o of weeks) if (o.items) while (o.items.length < names.length) o.items.push(null)
-  const d = { bubbleItems: names, bubbleTrend: old.bubbleTrend ?? [], watch: loadWatch().tickers, days: Object.keys(loadDays()), ...(fs.existsSync(path.join(DATA, 'record.js')) ? { record: 1 } : {}), en: english(), weeks }
+  const d = { bubbleItems: names, watch: loadWatch().tickers, days: Object.keys(loadDays()), ...(fs.existsSync(path.join(DATA, 'record.js')) ? { record: 1 } : {}), en: english(), weeks }
   write(path.join(DATA, 'index.js'), `WEEKLY.index(${lines(d, 2)});\n`); stamp()
   return d
 }

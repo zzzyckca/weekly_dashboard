@@ -143,7 +143,7 @@ export const readYahoo = (t) => {
     const d = localDay(s, tz); if (o.d.length && o.d[o.d.length - 1] >= d) { if (o.d[o.d.length - 1] > d) return; for (const x of Object.values(o)) x.pop() }
     o.d.push(d); o.o.push(q.open[i] ?? c); o.h.push(q.high[i] ?? c); o.l.push(q.low[i] ?? c); o.c.push(c); o.a.push(adj[i] ?? c); o.v.push(q.volume[i] ?? NaN)
   })
-  return o.d.length ? o : null
+  o.x = r.meta.exchangeName; return o.d.length ? o : null
 }
 const SECONDS = { '60m': 3600, '5m': 300 }
 /**

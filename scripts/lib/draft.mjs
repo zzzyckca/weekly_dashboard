@@ -20,6 +20,6 @@ export const draft = (w, force) => {
     bubble: { conclusion: '', items: (last.bubble?.items ?? []).map((x) => ({ metric: x.metric, score: x.score, fullMark: 5, desc: '' })) },
     metrics: { ...carry('capex'), ...carry('margin'), ...carry('ipo'), meta },
     tradingPlan: { scenarios: ['bull', 'warn', 'bear'].map((tone) => ({ title: '', prob: 0, tone, narrative: '', action: '' })), actions: [], lastWeekOutcome: { scenarioTitle: was?.title ?? '', hit: null, note: '' } },
-    portfolio: [{ profileId: 'p_default', name: '預設組合', holdings: D.loadWatch().tickers.filter((x) => x.holding).map((x) => ({ ticker: x.t, kind: own.get(x.t)?.kind ?? '', status: '', action: '', trigger: '', risk: '', invalid: '', watch: '', ...(own.get(x.t)?.stop ? { stop: own.get(x.t).stop } : {}), ...(own.get(x.t)?.add ? { add: own.get(x.t).add } : {}) })) }],
+    portfolio: [{ profileId: 'p_default', name: '預設組合', holdings: D.loadWatch().tickers.map((x) => ({ ticker: x.t, kind: own.get(x.t)?.kind ?? '', status: '', action: '', trigger: '', risk: '', invalid: '', watch: '', ...(own.get(x.t)?.stop ? { stop: own.get(x.t).stop } : {}), ...(own.get(x.t)?.add ? { add: own.get(x.t).add } : {}) })) }],
   })
 }

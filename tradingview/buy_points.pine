@@ -1,0 +1,177 @@
+//@version=6
+// Buy points: part of US Stocks Weekly, https://github.com/zzzyckca/weekly_dashboard
+//
+// Watches up to 40 stocks and sends one alert shortly before the close with those that are at a buy point. It places no orders.
+// 1. On the page, "Next week": press "Copy for TradingView".
+// 2. On TradingView, open SPY on a 5-minute chart, paste this script into the Pine Editor and add it to the chart.
+// 3. In its settings, paste the symbols.
+// 4. Create an alert with the condition "Buy points" and "Any alert() function call".
+// An alert keeps the symbols it was made with. After pasting new ones, delete it and create it again.
+// Without symbols it watches the stock of the chart. On a daily chart it marks every buy point of that stock.
+//
+// The rules are those of the page. A plan is made at the close: buy at the highest of the 10, 20 and 50-day averages when they are close together, or else at the nearest one below the price.
+// The next day is a buy point when the price dips to that average and is back above it, in the upper half of the day, with the day's low close enough to be the stop.
+// Worked out by rule. Not investment advice.
+//
+// 買點提醒：最多看 40 檔，收市前把出現買點的一次通知你。不會下單。
+// 1. 網頁的「下週計劃」，按「複製給 TradingView」。
+// 2. TradingView 開 SPY 的 5 分鐘圖，把這個檔貼到 Pine Editor，加到圖上。
+// 3. 在它的設定貼上代號。
+// 4. 建立警報：條件選「Buy points」，再選「任何 alert() 函數呼叫」。
+// 警報會記住建立時的代號。貼了新的代號，要刪掉警報再建一次。
+// 沒有貼代號，就看圖上那一檔。在日線圖上，會標出那一檔每一次的買點。
+// 照規則算出來的，不是投資建議。
+indicator("Buy points", overlay = true, max_labels_count = 500)
+
+string typed = input.text_area("", "Symbols 代號")
+int lead = input.int(10, "Minutes before the close 收市前幾分鐘通知", minval = 0, maxval = 120)
+bool early = input.bool(false, "Also when a price comes down to the average 跌到均線也通知")
+bool listed = input.bool(true, "Show the list 在圖上列出名單")
+bool zh = input.string("中文", "Language 語言", options = ["中文", "English"]) == "中文"
+
+//@type What the rules make of a day.
+//@field last The price now, or the close.
+//@field bottom The day's low.
+//@field entry Where to buy that day, by the plan of the day before.
+//@field stop The stop of that plan.
+//@field tight Whether the averages were close together.
+//@field average The average to buy at, 10, 20 or 50, or na.
+//@field met Whether the day is a buy point as it stands.
+//@field nextEntry Where to buy the day after.
+//@field nextStop The stop of that.
+//@field began When the day began.
+//@field ends When it closes.
+type Look
+    float last
+    float bottom
+    float entry
+    float stop
+    bool tight
+    int average
+    bool met
+    float nextEntry
+    float nextStop
+    int began
+    int ends
+
+cent(float price) =>
+    math.round(price * 100) / 100.0
+
+//@function What the rules make of the day. For daily bars.
+look() =>
+    float c = cent(close)
+    float h = cent(high)
+    float l = cent(low)
+    float a = cent(ta.sma(c, 10))
+    float b = cent(ta.sma(c, 20))
+    float d = cent(ta.sma(c, 50))
+    float swing = ta.sma(h / l - 1, 20)
+    // the plan for the next day
+    float top = math.max(a, b, d)
+    float base = math.min(a, b, d)
+    bool tight = c >= base and (top - base) / c / swing <= 1
+    float under = math.max(a <= c ? a : 0, b <= c ? b : 0, d <= c ? d : 0)
+    float at = tight ? math.min(c, top) : under
+    float half = math.min(0.5 * swing, 0.05)
+    float far = tight ? math.min(0.05, math.max(half, 1 - base * (1 - 0.1 * swing) / at)) : half
+    bool good = swing >= 0.0075 and (tight or c > d)
+    float entry = good ? at : na
+    float stop = good ? cent(at * (1 - far)) : na
+    int average = at == a ? 10 : at == b ? 20 : at == d ? 50 : na
+    // this day, by the plan of the day before
+    float want = entry[1]
+    float worst = stop[1]
+    bool met = l <= want and c > want and h > l and (c - l) / (h - l) >= 0.5 and c - l <= want - worst + 0.000000001 and c - l > 0.003 * c
+    Look.new(c, l, want, worst, tight[1], average[1], met, entry, stop, time, time_close)
+
+//@function The symbols in the text box, each once, 40 at most. The chart's own when there are none.
+names(string raw) =>
+    array<string> out = array.new<string>()
+    array<string> parts = str.split(str.replace_all(str.replace_all(str.upper(raw), "\n", ","), " ", ","), ",")
+    for part in parts
+        string one = str.trim(part)
+        if str.length(one) > 0 and not str.startswith(one, "###") and not array.includes(out, one) and array.size(out) < 40
+            array.push(out, one)
+    if array.size(out) == 0
+        array.push(out, syminfo.tickerid)
+    out
+
+//@function A symbol without its exchange.
+short(string symbol) =>
+    array<string> parts = str.split(symbol, ":")
+    array.get(parts, array.size(parts) - 1)
+
+money(float price) =>
+    str.tostring(price, "0.00")
+
+target(float buy, float sl, int times) =>
+    cent(buy + times * (buy - sl))
+
+//@function A buy point in words.
+words(Look d) =>
+    string why = d.tight ? (zh ? "均線密集" : "averages tight") : na(d.average) ? "" : zh ? str.tostring(d.average) + " 日線" : str.tostring(d.average) + "-day"
+    money(d.last) + "  SL " + money(d.bottom) + "  TP " + money(target(d.last, d.bottom, 3)) + " / " + money(target(d.last, d.bottom, 5)) + "  " + why
+
+Look day = look()
+var array<string> symbols = names(typed)
+var array<Look> looks = array.new<Look>(array.size(symbols), na)
+var array<int> told = array.new<int>(array.size(symbols), 0) // the day that was last reported, one for each symbol
+var array<int> dipped = array.new<int>(array.size(symbols), 0)
+
+if barstate.islastconfirmedhistory or barstate.islast
+    for [i, symbol] in symbols
+        Look seen = request.security(symbol, "D", day, lookahead = barmerge.lookahead_on, ignore_invalid_symbol = true, calc_bars_count = 120)
+        array.set(looks, i, seen)
+
+// the alerts: at the close of a bar, never within one
+if barstate.isrealtime and barstate.isconfirmed
+    string found = ""
+    string near = ""
+    float minutes = 0
+    for [i, d] in looks
+        if not na(d)
+            float left = (d.ends - time_close) / 60000.0
+            if d.met and left <= lead and left > -240 and array.get(told, i) != d.began
+                array.set(told, i, d.began)
+                minutes := left
+                found := found + "\n" + short(array.get(symbols, i)) + " " + words(d)
+            else if early and d.bottom <= d.entry and left > lead and array.get(dipped, i) != d.began
+                array.set(dipped, i, d.began)
+                near := near + "\n" + short(array.get(symbols, i)) + " " + money(d.entry) + "  SL " + money(d.stop)
+    if found != ""
+        string when = minutes > 0 ? (zh ? "，離收市 " + str.tostring(minutes, "0") + " 分鐘" : ", " + str.tostring(minutes, "0") + " minutes to the close") : zh ? "，收市" : " at the close"
+        alert((zh ? "出現買點" : "Buy points") + when + found, alert.freq_once_per_bar_close)
+    if near != ""
+        alert((zh ? "跌到均線，等它站回去" : "Down at the average, wait for it to turn") + near, alert.freq_once_per_bar_close)
+
+// the list, buy points first
+var table board = table.new(position.top_right, 5, 42, border_width = 1)
+cell(int column, int row, string content, bool strong) =>
+    table.cell(board, column, row, content, text_color = chart.fg_color, bgcolor = color.new(strong ? color.blue : color.gray, strong ? 65 : 88), text_size = size.small, text_halign = column < 2 ? text.align_left : text.align_right)
+if listed and barstate.islast
+    cell(0, 0, zh ? "代號" : "Symbol", false)
+    cell(1, 0, "", false)
+    cell(2, 0, zh ? "現價" : "Last", false)
+    cell(3, 0, zh ? "買入" : "Entry", false)
+    cell(4, 0, "SL", false)
+    int row = 0
+    for k = 0 to 1
+        for [i, d] in looks
+            bool here = not na(d)
+            bool met = here ? d.met : false
+            if (k == 0 and met) or (k == 1 and not met)
+                row := row + 1
+                bool over = here ? timenow >= d.ends : false
+                float buy = not here ? na : met ? d.last : over ? d.nextEntry : d.entry
+                float sl = not here ? na : met ? d.bottom : over ? d.nextStop : d.stop
+                bool down = here and not met and not over ? d.bottom <= d.entry : false
+                string state = not here ? (zh ? "找不到" : "not found") : met ? (zh ? "買點" : "buy point") : na(buy) ? (zh ? "沒有買點" : "nothing to buy") : down ? (zh ? "跌到過" : "was down there") : (zh ? "等 " : "wait ") + str.tostring(100 * (buy / d.last - 1), "0.0") + "%"
+                cell(0, row, short(array.get(symbols, i)), met)
+                cell(1, row, state, met)
+                cell(2, row, here ? money(d.last) : "", met)
+                cell(3, row, na(buy) ? "" : money(buy), met)
+                cell(4, row, na(sl) ? "" : money(sl), met)
+
+// on a daily chart, every buy point of its stock
+if timeframe.isdaily and timeframe.multiplier == 1 and day.met
+    label.new(bar_index, low, zh ? "買" : "Buy", yloc = yloc.belowbar, style = label.style_label_up, color = color.blue, textcolor = color.white, size = size.small, tooltip = words(day))

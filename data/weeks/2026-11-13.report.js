@@ -198,7 +198,7 @@ WEEKLY.report("2026-11-13", {
     "why": "合併將把Tesla的自駕與機器人題材和SpaceX的星鏈、AI算力(含400億美元GPU租約)綁在一起,改變兩家公司的風險結構;但州與聯邦的政治審查及SpaceX的信用風險(CDS創紀錄)使交易不確定性很高。",
     "impact": "Musk體系事件驅動波動上升",
     "impactColor": "var(--accent-warning)",
-    "action": "TSLA與SPCX/SPXY以事件交易看待,不因合併傳聞追高;12/3 Tesla股東會被市場視為可能的宣布時點。"
+    "action": "TSLA與SPCX以事件交易看待,不因合併傳聞追高;12/3 Tesla股東會被市場視為可能的宣布時點。"
    },
    {
     "title": "比特幣跌破7萬美元、金價跌至13個月低點:實質利率上升重擊無息資產",
@@ -853,15 +853,6 @@ WEEKLY.report("2026-11-13", {
      "trigger": "週一+3.54%收復上週失守的670,週高695.57;週四、五在殖利率走高與AMD、Broadcom回吐下回落約1.5%,Call Wall與Put Wall同在680,收盤緊貼該價位",
      "invalid": "跌破 $662(本週低點662.02)",
      "watch": "能否收復200日線682、NVDA財報與Anthropic掛牌"
-    },
-    {
-     "ticker": "SPXY",
-     "status": "淨值隨SPCX回升至約14.67加元,單週+5.01%",
-     "risk": "約25%槓桿放大SPCX波動;SpaceX五年期CDS 11/5創286.6個基點紀錄、400億美元GPU租約仍在分銷,與Tesla合併涉及政治與監管審查",
-     "action": "觀望,反彈減碼",
-     "trigger": "Bloomberg 11/12報導SpaceX與Tesla最快12月宣布合併,SPCX週四盤中觸及147.60;SPXY週高15.46、週收14.67,較10/9的17.72加元仍低約17%",
-     "invalid": "SPCX跌破 $130",
-     "watch": "合併條款與時程、SpaceX CDS、每月0.50加元配息能否維持"
     },
     {
      "ticker": "SPY",

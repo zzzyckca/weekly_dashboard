@@ -207,7 +207,7 @@ WEEKLY.report("2026-10-23", {
     "why": "解禁釋出的流通籌碼與AI風險偏好下降同時發生,SPCX的估值需要更多營運里程碑支撐。",
     "impact": "籌碼壓力浮現",
     "impactColor": "var(--accent-warning)",
-    "action": "SPCX持有並以收破140為失效線;SPXY維持觀望。"
+    "action": "SPCX持有並以收破140為失效線。"
    },
    {
     "title": "黃金跌破4,000美元、房市指標創新低,升息預期壓抑資產價格",
@@ -838,15 +838,6 @@ WEEKLY.report("2026-10-23", {
      "trigger": "週四那斯達克100單日跌幅為6月以來最大,週低701.16守住700防線;週五那斯達克新高61檔對新低299檔",
      "invalid": "跌破 $700",
      "watch": "Microsoft、Alphabet(10/28)、Amazon(10/29)財報"
-    },
-    {
-     "ticker": "SPXY",
-     "status": "SPXY單週+1.91%收16.02加元",
-     "risk": "10/22解禁後SPCX單日-9%,SPXY的備兌部位限制反彈參與",
-     "action": "觀望",
-     "trigger": "SPCX週內最高166.18,解禁日重挫後週收147.49,守住140",
-     "invalid": "SPCX收破 $140",
-     "watch": "解禁後籌碼消化"
     },
     {
      "ticker": "SPY",

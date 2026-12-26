@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="light dark">
 <title>美股週報</title>
 <link rel="icon" href="assets/icon.svg">
-<link rel="stylesheet" href="assets/fonts.css?v=54eb671b">
-<link rel="stylesheet" href="assets/app.css?v=54eb671b">
+<link rel="stylesheet" href="assets/fonts.css?v=c65664eb">
+<link rel="stylesheet" href="assets/app.css?v=c65664eb">
 <script>try { const u = JSON.parse(localStorage.getItem('weekly-ui')), h = document.documentElement; if (u?.theme) h.dataset.theme = u.theme; if (u?.lang === 'en') h.lang = 'en' } catch { /* follow the system, in Chinese */ }</script>
 </head>
 <body>
@@ -35,8 +35,8 @@
       <dt data-t>市寬推力</dt><dd data-t>上漲股票比例的 10 日 EMA，在十日內由 40% 以下升到 61.5%。</dd>
       <dt data-t>輪動圖</dt><dd data-t>每週的圖：ETF 週線收市除以 SPY，取 3 週 EMA，再除以它自己的 10 週平均，乘 100，就是相對強度。直軸是相對強度除以上一週的相對強度，再乘 100。每日的圖和 StockCharts 一樣：ETF 除以 SPY，10 日平均除以 30 日平均，乘 100，是相對強度；再除以它自己的 9 日平均，乘 100，是直軸。</dd>
       <dt data-t>成交量分布</dt><dd data-t>SPY 和 QQQ 在每個價位成交多少，只計正常交易時段。POC 是成交最多的價位。價值區從 POC 向上下擴大，直到包括七成成交，上緣是 VAH，下緣是 VAL。2026 年 10 月起用五分鐘線計，2024 年 2 月起用小時線，更早的用每天的高低價和成交量估算。範圍超過 40 天，每格 1 美元；短一點的，每格 0.5 美元。四週和一週一定要有五分鐘線，所以較早的週沒有這兩項。</dd>
-      <dt data-t>股票和 ETF 的走勢圖</dt><dd data-t>最多兩年的日線。成交量分布按圖上的日子計算，每檔最多分成 60 格，所以比 SPY 和 QQQ 粗。這些股票沒有每個價位的成交量，用每天的高低價和成交量估算，標著「約數」：和小時線算出的比，VAH 和 VAL 平均相差約股價的 1%，POC 約 2%。持倉和領先股有最近六個月的小時線，選六個月就是小時線的結果，其他範圍也參考它，誤差大約少四成。幾個價位成交差不多時，POC 可能和其他軟體不同。</dd>
-      <dt data-t>交易計劃</dt><dd data-t>放大的圖上，買入、停損和停利按規則計算，只等股價跌回均線才買，不追突破。買入價是收市價下方最近的一條 10、20 或 50 日線，停損是半個日波幅；收市在 50 日線下面就沒有買點。例外是均線密集，也就是三條均線相距不到 1 個日波幅：買入價是最高的一條，收市已經在三條中間就用收市價，停損放在三條下面。停損都不超過 5%，停利是風險的 3 倍和 5 倍。持倉有失效線或加碼線時，用週報的。改過的數字只存在這個瀏覽器。</dd>
+      <dt data-t>股票和 ETF 的走勢圖</dt><dd data-t>最多兩年的日線。成交量分布按圖上的日子計算，每檔最多分成 60 格，所以比 SPY 和 QQQ 粗。這些股票沒有每個價位的成交量，用每天的高低價和成交量估算，標著「約數」：和小時線算出的比，VAH 和 VAL 平均相差約股價的 1%，POC 約 2%。觀察名單和領先股有最近六個月的小時線，選六個月就是小時線的結果，其他範圍也參考它，誤差大約少四成。幾個價位成交差不多時，POC 可能和其他軟體不同。</dd>
+      <dt data-t>交易計劃</dt><dd data-t>放大的圖上，買入、停損和停利按規則計算，只等股價跌回均線才買，不追突破。買入價是收市價下方最近的一條 10、20 或 50 日線，停損是半個日波幅；收市在 50 日線下面就沒有買點。例外是均線密集，也就是三條均線相距不到 1 個日波幅：買入價是最高的一條，收市已經在三條中間就用收市價，停損放在三條下面。停損都不超過 5%，停利是風險的 3 倍和 5 倍。觀察名單有失效線或加碼線時，用週報的。改過的數字只存在這個瀏覽器。</dd>
       <dt data-t>交易計劃的測試</dt><dd data-t>用約 1,900 檔今天仍上市的美股，試過 2016 至 2026 年的每一週。1R 是一次計劃虧的金額。在均線掛單等它跌到，36% 當天就停損，平均每次 −0.05R。等它跌到均線、當天收回線上才買，停損用當天低點，平均 −0.02R，大致不賺不賠；其中均線密集的是 +0.02R，日波幅 5% 以上的是 +0.11R，但都不能確定不是運氣。已經下市的股票不在內，所以實際會更差。</dd>
       <dt data-t>可以等的買點</dt><dd data-t>下週計劃頁最上面的名單：均線密集的領先股，和三條均線排好、價格回到均線旁邊的領先股。買入、停損和停利與放大圖的交易計劃相同，還沒到價的，都要等。「出現買點」是最後一個交易日已經照前一天的計劃走到：盤中跌到買入價，收市站回上面，並且在當天的上半段，當天低點也沒有比計劃的停損更遠。這時買入價是收市價，停損是當天低點。</dd>
       <dt data-t>買點的成績</dt><dd data-t>歷史頁的紀錄，每次更新接著記。R 是買入價到停損的距離，−1R 就是停損一次。平均後面的 ± 是 95% 的誤差範圍，以星期為單位計，因為同一個星期的買點常常一起漲跌。已經賣出的不會再改，還拿著的用最新收市價計。</dd>
@@ -50,13 +50,13 @@
 </footer>
 <dialog id="card"></dialog>
 <div id="tip" role="tooltip" hidden></div>
-<script src="assets/core.js?v=54eb671b"></script>
-<script src="assets/volume.js?v=54eb671b"></script>
-<script src="assets/plan.js?v=54eb671b"></script>
-<script src="data/index.js?v=54eb671b"></script>
-<script src="data/series.js?v=54eb671b"></script>
-<script src="assets/charts.js?v=54eb671b"></script>
-<script src="assets/tabs.js?v=54eb671b"></script>
-<script src="assets/app.js?v=54eb671b"></script>
+<script src="assets/core.js?v=c65664eb"></script>
+<script src="assets/volume.js?v=c65664eb"></script>
+<script src="assets/plan.js?v=c65664eb"></script>
+<script src="data/index.js?v=c65664eb"></script>
+<script src="data/series.js?v=c65664eb"></script>
+<script src="assets/charts.js?v=c65664eb"></script>
+<script src="assets/tabs.js?v=c65664eb"></script>
+<script src="assets/app.js?v=c65664eb"></script>
 </body>
 </html>
