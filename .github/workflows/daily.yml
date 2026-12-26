@@ -1,8 +1,8 @@
-# 每個交易日收市後更新數字，推上 repo，網頁就會跟著更新。不用任何密碼或金鑰。
-# 手動試：GitHub 的 Actions 頁 → 左邊「每日更新數字」→ Run workflow。勾著「只試跑」就只下載和計算，不會改任何檔案。
-name: 每日更新數字
+# After the close of every trading day: updates the numbers and pushes them to this repo, and the page follows. Needs no password and no key.
+# To try it: Actions, "Daily update" on the left, Run workflow. With the dry run ticked it only downloads and calculates, and changes nothing.
+name: Daily update
 on:
-  schedule: # 紐約時間。第二次是備用，第一次做好了就會馬上結束
+  schedule: # New York time. The second one is a spare, and ends at once when the first has done the job
     - cron: '47 18 * * 1-5'
       timezone: 'America/New_York'
     - cron: '17 21 * * 1-5'
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       dry:
-        description: 只試跑，不寫入
+        description: Dry run, change nothing
         type: boolean
         default: true
 permissions:
@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
-      - name: 下載和計算
+      - name: Download and calculate
         env:
           DRY: ${{ inputs.dry && '--dry' || '' }}
         run: |
@@ -31,23 +31,23 @@ jobs:
           for i in 1 2; do
             ok=0; node scripts/weekly.mjs scan --daily $DRY 2>&1 | tee "$RUNNER_TEMP/out.txt" && ok=1
             if [ $ok = 1 ] || [ -n "$DRY" ] || [ $i = 2 ]; then break; fi
-            echo "十分鐘後再試"; sleep 600
+            echo "Trying again in ten minutes"; sleep 600
           done
           { echo '```'; tail -n 25 "$RUNNER_TEMP/out.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           [ $ok = 1 ]
-      - name: 推上 repo，通知網頁更新
+      - name: Push and refresh the page
         if: ${{ !inputs.dry }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git add data index.html
-          if git diff --cached --quiet; then echo "沒有新數字"; exit 0; fi
+          if git diff --cached --quiet; then echo "No new numbers"; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -qm "data: $(node -p "JSON.parse(require('fs').readFileSync('data/index.js','utf8').replace(/^[^(]*\(|\);\s*$/g,'')).weeks.at(-1).asof") close"
           if ! git push; then
-            # 剛好有人推了新的東西：接在後面再推。兩邊都改了數字就留對方的
-            git pull --rebase || { git rebase --abort; echo "遠端已經有新的數字，這次的不用"; exit 0; }
+            # someone pushed in the meantime: go on top of that, and where both changed the numbers keep theirs
+            git pull --rebase || { git rebase --abort; echo "The repo already has newer numbers, so these are dropped"; exit 0; }
             git push
           fi
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent

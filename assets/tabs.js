@@ -128,7 +128,7 @@ App.pages = () => {
     if (own) own.sl = h.stop && h.stop < own.buy ? h.stop : stop(own.buy)
     const now = (mine = typed(x, s, rows)) => {
       const line = App.ui('line', 0), base = (line && look && (Plan.turn(rows, line) ?? Plan.rule(look, line))) || own || (look && (Plan.turn(rows) ?? Plan.rule(look))), buy = mine.buy ?? base?.buy; if (!buy) return null
-      return { ...Plan.make({ t1: mine.t1, t2: mine.t2, buy, sl: mine.sl ?? (base && base.sl < buy && !(mine.buy && base.kind === 'back') ? base.sl : stop(buy)) }), kind: mine.buy ? 'mine' : base.kind, line: mine.buy ? null : base.line, mine }
+      return { ...Plan.make({ t1: mine.t1, t2: mine.t2, buy, sl: mine.sl ?? (base && base.sl < buy && !(mine.buy && base.kind === 'back') ? base.sl : stop(buy)) }), kind: mine.buy ? 'mine' : base.kind, was: mine.buy ? null : base.was, line: mine.buy ? null : base.line, mine }
     }
     const keep = (e) => { const all = { ...App.ui('plans', {}) }; if (e) all[s] = e; else delete all[s]; App.set('plans', all) }
     return { look, held: h, own: !!own, close: c, now, clear: () => keep(null), get since() { return App.ui('plans', {})[s]?.w }, set: (k, v) => {
@@ -461,15 +461,32 @@ App.pages = () => {
       ${others}`
   }
 
+  // ---- what became of the buy points so far, from data/record.js
+  /** Its rows up to the week on screen: {d: the day, s, tight, px: bought at, sl, out: sold for good, or '', k: targets reached, r: result in multiples of the risk}. */
+  const traded = (x) => (window.WEEKLY.trades?.rows ?? []).filter((r) => r[0] <= x.S.asof).map(([d, s, tight, px, sl, out, k, r]) => ({ d, s, tight, px, sl, out, k, r }))
+  /** n, the average m with its margin e (95%, from week to week, because the buy points of one week rise and fall together), up: the share that made money, sum, how many reached each target, and how many are still held. */
+  const tally = (l) => {
+    const n = l.length, sum = l.reduce((a, q) => a + q.r, 0), m = n ? sum / n : null, wk = new Map(); for (const q of l) { const w = Volume.weekOf([q.d]); wk.set(w, (wk.get(w) ?? 0) + q.r - m) }
+    return { n, sum, m, e: n ? (1.96 * Math.sqrt([...wk.values()].reduce((a, v) => a + v * v, 0))) / n : null, up: n ? (100 * l.filter((q) => q.r > 0).length) / n : null, t1: l.filter((q) => q.k > 0).length, t2: l.filter((q) => q.k > 1).length, open: l.filter((q) => !q.out).length }
+  }
+  const times = (v, d = 2) => `<span class="${App.tone(v)}">${sg(v, d)}R</span>`
+  const results = (x) => {
+    const all = traded(x); if (all.length < 20) return ''
+    const by = [[$t('均線密集'), all.filter((q) => q.tight), S1], [$t('回到均線'), all.filter((q) => !q.tight), GREY]], days = [...new Set(all.map((q) => q.d))], run = (l) => { const at = new Map(); for (const q of l) at.set(q.d, (at.get(q.d) ?? 0) + q.r); let a = 0; return days.map((d) => (a += at.get(d) ?? 0)) }, last = [...all].reverse(), on = (d) => (d.slice(0, 4) === x.S.asof.slice(0, 4) ? md(d) : ymd(d))
+    return sec($t('買點的成績'), $t('{0} 以來，領先股每次出現買點都照規則買賣的話，共 {1} 次。1R 是買入價到停損的距離，虧一次大約 −1R。', ymd(all[0].d), num(all.length, 0)), `<div class="two w73"><div>${C.line({ x: days, h: 230, right: 52, label: $t('買點的成績，累計'), panels: [{ zero: true, fmt: (v) => `${sg(v, 0)}R`, s: by.map(([n, l, c]) => ({ n, v: run(l), c, w: 1.8 })) }] })}<div class="legend">${by.map(([n, , c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('')}</div></div>
+      <div><div class="tw"><table class="mini wide"><thead><tr><th>${$t('買在')}</th><th class="n">${$t('次數')}</th><th class="n">${$t('賺錢')}</th><th class="n" data-tip="${$t('後面是誤差範圍。範圍包括零，就還不能說有優勢')}">${$t('平均')}</th><th class="n">${$t('加起來')}</th><th class="n" data-tip="${$t('到過停利 1 的次數')}">TP1</th></tr></thead><tbody>${[...by, [$t('全部'), all]].map(([n, l]) => { const t = tally(l); return `<tr><td>${n}</td><td class="n">${num(t.n, 0)}</td><td class="n">${num(t.up, 0)}%</td><td class="n">${times(t.m)} <span class="dimt">±${num(t.e, 2)}</span></td><td class="n">${times(t.sum, 0)}</td><td class="n">${t.t1}</td></tr>` }).join('')}</tbody></table></div><p class="fine">${$t('用出現買點那天的收市價買，跌破當天低點就走，3R 和 5R 各賣三分之一，其餘收市跌破 10 日線賣出，已扣 0.1% 成本。同一檔還拿著時再出現的不算。{0} 以前是事後補算的，用的是那一天的股票名單，之前下市的不在內，所以實際會差一點。', ymd(window.WEEKLY.trades.back))}</p></div></div>
+      <div class="past">${table({ id: 'rec', cls: 'led', limit: 10, unit: $t('次'), rows: last, card: (q) => q.s, cols: [{ t: $t('代號'), f: (q) => `<b>${q.s}</b>`, v: (q) => q.s, up: 1 }, { t: $t('買入日'), f: (q) => on(q.d), v: (q) => q.d }, { t: $t('買在'), f: (q) => (q.tight ? $t('均線密集') : $t('回到均線')), v: (q) => q.tight }, { t: $t('買入'), c: 'n x1', f: (q) => num(q.px) }, { t: 'SL', c: 'n x1', f: (q) => num(q.sl) }, { t: $t('賣出日'), f: (q) => (q.out ? on(q.out) : `<span class="chip hold">${$t('還拿著')}</span>`), v: (q) => q.out || '9' }, { t: $t('停利'), c: 'n x1', f: (q) => ['—', 'TP1', 'TP2'][q.k], v: (q) => q.k }, { t: $t('結果'), c: 'n', f: (q) => times(q.r), v: (q) => q.r }] })}</div>`)
+  }
+
   // ---- the buy points of the week ahead, in prices. The days they are worked out from come with the week's own charts, after the page
-  /** [{s, r: its row among the leaders, p: the plan, c: the close, turn, tight, back, mine}, ...]: the leaders at a buy point or right next to one, and whatever the reader has put prices in for. Those at one come first, then the strongest. */
+  /** [{s, r: its row among the leaders, p: the plan, c: the close, turn, tight, back, mine}, ...]: the leaders at a buy point or right next to one, and whatever the reader has put prices in for. Those at one come first, of these the ones with tight averages, then the strongest. */
   const chances = (x) => {
     const lead = new Map(x.S.stocks.map((r) => [r.s, r])), put = App.ui('plans', {}), out = []
     for (const s of new Set([...lead.keys(), ...Object.keys(put).filter((k) => put[k].w <= x.w)])) {
       const r = lead.get(s), rows = kept(x, s) ?? shelf(x, s), pl = rows?.length > 4 && planOf(x, s, rows), p = pl && pl.now(); if (!p) continue
       const q = { s, r, p, c: pl.close, turn: p.kind === 'turn' || (p.kind === 'report' && Plan.ready.turn(r?.av)), tight: Plan.ready.tight(r?.av), back: Plan.ready.back(r?.av), mine: Object.keys(p.mine).length > 0 }; if (q.turn || q.tight || q.back || q.mine) out.push(q)
     }
-    return out.sort((a, b) => b.turn - a.turn || (b.r?.rs ?? 0) - (a.r?.rs ?? 0))
+    return out.sort((a, b) => b.turn - a.turn || (a.turn && (b.p.was === 'tight') - (a.p.was === 'tight')) || (b.r?.rs ?? 0) - (a.r?.rs ?? 0))
   }
   const buys = (x) => sec($t('可以等的買點'), $t('領先股裡均線密集、或跌回均線旁邊的。點一檔可以看圖和改價，改過的價也會列在這裡。'), block('buys', () => {
     if (x.e.charts && !x.now.charts) return `<p class="none">${$t('載入中')}</p>`
@@ -478,10 +495,10 @@ App.pages = () => {
     return `<div class="tools">${seg('buyf', Object.entries(LIST).filter(([k, [, f]]) => k === 'all' || all.some(f)).map(([k, [t, f]]) => [k, `${t}<span class="cnt">${all.filter(f).length}</span>`]), on, 'buys')}<button type="button" class="link" data-copy="${rows.map((q) => q.s).join(',')}">${$t('複製 {0} 個代號', rows.length)}</button></div>
       ${table({ id: 'buy', live: 'buys', cls: 'buys', limit: 15, rows, card: (q) => q.s, cols: [
         { t: $t('代號'), f: (q) => `<b>${q.s}</b>`, v: (q) => q.s, up: 1 }, { t: $t('公司'), c: 'nm x1', f: (q) => esc(q.r?.n ?? WEEKLY.company?.[q.s] ?? '') }, { t: $t('行業'), c: 'nm x2', f: (q) => (q.r ? esc($n(q.r.i)) : ''), v: (q) => (q.r ? $n(q.r.i) : null), up: 1 },
-        { t: $t('買在'), tip: $t('均線密集買在最高的一條，跌穿三條才算錯；其他買在收市價下方最近的一條'), f: (q) => (q.p.kind === 'turn' ? `<span class="chip on" data-tip="${$t('盤中跌到均線，收市又站回上面')}">${$t('出現買點')}</span>` : q.p.kind === 'mine' ? $t('自己填') : q.p.kind === 'report' ? $t('週報') : q.p.kind === 'tight' ? $t('均線密集') : $t('{0} 日線', q.p.line)), v: (q) => ({ turn: 0, tight: 1, back: 2 }[q.p.kind] ?? 3), up: 1 },
+        { t: $t('買在'), tip: $t('均線密集買在最高的一條，跌穿三條才算錯；其他買在收市價下方最近的一條'), f: (q) => (q.p.kind === 'turn' ? `<span class="chip on" data-tip="${$t('盤中跌到均線，收市又站回上面')}">${$t('出現買點')}</span> <small class="nb">${q.p.was === 'tight' ? $t('均線密集') : $t('{0} 日線', q.p.line)}</small>` : q.p.kind === 'mine' ? $t('自己填') : q.p.kind === 'report' ? $t('週報') : q.p.kind === 'tight' ? $t('均線密集') : $t('{0} 日線', q.p.line)), v: (q) => ({ turn: 0, tight: 1, back: 2 }[q.p.kind] ?? 3), up: 1 },
         { t: $t('收市'), c: 'n x1', f: (q) => num(q.c), v: (q) => q.c }, { t: $t('買入'), c: 'n', tip: $t('後面是離收市價多遠'), f: (q) => cell(q.p.buy, q.c, q, 'buy'), v: (q) => away(q.p.buy, q.c) }, { t: 'SL', c: 'n', tip: $t('停損。後面是離買入價多遠'), f: (q) => cell(q.p.sl, q.p.buy, q, 'sl'), v: (q) => away(q.p.sl, q.p.buy) }, { t: 'TP1', c: 'n', tip: $t('停利 1，賣三分之一。後面是離買入價多遠'), f: (q) => cell(q.p.t1, q.p.buy, q, 't1') }, { t: 'TP2', c: 'n', tip: $t('停利 2，再賣三分之一。後面是離買入價多遠'), f: (q) => cell(q.p.t2, q.p.buy, q, 't2') },
         { t: $t('財報'), c: 'n', tip: $t('下次公布財報的日子，Nasdaq 日曆的預計'), f: (q) => reported(x, q.s), v: (q) => reports(x, q.s)?.d ?? null, up: 1 }, { t: 'RS', c: 'n', tip: $t('一、三、六個月漲幅在全部美股的百分位，三個平均'), f: (q) => (q.r ? Math.floor(q.r.rs) : ''), v: (q) => q.r?.rs ?? null }, { t: $t('日波幅'), c: 'n x2', tip: $t('20 日平均的高低差'), f: (q) => (q.r ? `${num(q.r.adr, 1)}%` : ''), v: (q) => q.r?.adr ?? null }] })}
-      <p class="fine">${$t('還沒到價的，等它跌到買入價、當天又站回去才買，停損改用當天低點。「出現買點」是當天已經這樣走過，買入是收市價，SL 是當天低點。照規則算出來的數字，不是投資建議。')}</p>`
+      <p class="fine">${$t('還沒到價的，等它跌到買入價、當天又站回去才買，停損改用當天低點。「出現買點」是當天已經這樣走過，買入是收市價，SL 是當天低點。照規則算出來的數字，不是投資建議。')}${(() => { const l = traded(x), [a, b] = [1, 0].map((k) => tally(l.filter((q) => q.tight === k))); return a.n && b.n ? `<br>${$t('{0} 以來 {1} 次買點：均線密集的平均 {2}，回到均線的平均 {3}。{4}', ymd(l[0].d), num(l.length, 0), times(a.m), times(b.m), `<a href="#${x.w}/history">${$t('看成績')}</a>`)}` : '' })()}</p>`
   }))
 
   // ---- 計劃 ------------------------------------------------------------------------------------------------------------------------
@@ -508,6 +525,7 @@ App.pages = () => {
     const calls = W.map((q, i) => ({ q, out: W[i + 1]?.out ?? null, nx: next(q.w) })), judged = calls.filter((c) => c.q.active && c.out), hits = judged.filter((c) => c.out.hit).length, avg = judged.length ? judged.reduce((a, c) => a + c.q.active.p, 0) / judged.length : 0
     const by = ['bull', 'warn', 'bear'].map((t) => { const l = judged.filter((c) => c.q.active.tone === t && !nil(c.nx)); return { t, n: l.length, hit: l.filter((c) => c.out.hit).length, up: l.filter((c) => c.nx > 0).length, m: l.length ? l.reduce((a, c) => a + c.nx, 0) / l.length : null } }).filter((r) => r.n)
     return `${sec($t('判斷的成績'), $t('{0} 次有結果，{1} 次應驗（{2}%）。當時給「最可能」情境的機率平均是 {3}%。', judged.length, hits, judged.length ? num((100 * hits) / judged.length, 0) : '—', num(avg, 0)), `<div class="tw"><table class="mini wide"><thead><tr><th>${$t('當時認為最可能')}</th><th class="n">${$t('次數')}</th><th class="n">${$t('應驗')}</th><th class="n">${$t('之後一週 SPY 上漲')}</th><th class="n">${$t('之後一週平均')}</th></tr></thead><tbody>${by.map((r) => `<tr><td>${SIDE[r.t][0]}</td><td class="n">${r.n}</td><td class="n">${r.hit}</td><td class="n">${r.up}</td><td class="n">${chg(r.m)}</td></tr>`).join('')}</tbody></table></div><p class="fine">${$t('應驗與否由下一週的週報自己判斷，標準不算嚴格。次數不多，只能當參考。')}</p>`)}
+      ${results(x)}
       ${sec($t('每一週'), $t('點日期可以回到那一週。'), `<div class="tw"><table class="hist"><thead><tr><th>${$t('週')}</th><th>${$t('重點')}</th><th>${$t('市況')}</th><th class="n">${$t('檢查')}</th><th class="n">${$t('泡沫')}</th><th class="n">SPY</th><th>${$t('最可能情境')}</th><th>${$t('結果')}</th><th class="n">${$t('下一週 SPY')}</th></tr></thead><tbody>${[...calls].reverse().map(({ q, out, nx }) => `<tr class="${q.w === x.w ? 'now' : ''}"><td><a href="#${q.w}/overview">${ymd(q.w)}</a></td><td class="hl">${App.gist(q) ? txt(App.gist(q)) : `<span class="dimt">${q.part ? $t('這一週還沒完，數字到 {0}', md(q.asof)) : $t('只有數字，沒有文字分析')}</span>`}${q.flag ? ` <span class="chip trim" data-tip="${$t('當時的週報有價格寫錯，圖表已用正確數字')}">${$t('原文有誤')}</span>` : ''}</td><td>${zh.state[q.state] ?? ''}</td><td class="n">${nil(q.ok) ? '' : $t('{0}／{1}', q.ok, q.of)}</td><td class="n">${q.bubble ?? ''}</td><td class="n">${chg(q.spy)}</td><td class="hl">${q.active ? `${chip(SIDE[q.active.tone][0], SIDE[q.active.tone][1])} ${q.active.p}%` : ''}</td><td>${out ? `<span class="${out.hit ? 'up' : 'down'}" data-tip="${txt(App.outcome(W, q, out))}">${out.hit ? $t('應驗') : $t('沒有應驗')}</span>` : ''}</td><td class="n">${nil(nx) ? '' : chg(nx)}</td></tr>`).join('')}</tbody></table></div>`)}`
   }
 }

@@ -55,6 +55,9 @@ export const saveNames = (info) => {
   write(p, `WEEKLY.names(${lines(Object.fromEntries(Object.entries(all).sort((a, b) => (a[0] < b[0] ? -1 : 1))), 1)});\n`)
 }
 export const saveSeries = (d) => write(path.join(DATA, 'series.js'), `WEEKLY.series(${lines(d, 2)});\n`)
+/** What became of the buy points, one row each (see record in build.mjs). */
+export const saveRecord = (d) => write(path.join(DATA, 'record.js'), `WEEKLY.record({\n"from": "${d.from}", "back": "${d.back}", "to": "${d.to}",\n"rows": [\n${d.rows.map((r) => JSON.stringify(r)).join(',\n')}\n]});\n`)
+export const loadRecord = () => tryLoad(path.join(DATA, 'record.js'))
 export const loadSeries = () => tryLoad(path.join(DATA, 'series.js'))
 export const loadDays = () => tryLoad(path.join(DATA, 'days.js')) ?? {}
 /** The daily charts. Yahoo drops five-minute bars after 60 days, so a stored day keeps its finer volume; and when only two years came in, the older days stay. */
@@ -124,7 +127,7 @@ export const buildIndex = () => {
     weeks.push(o)
   }
   for (const o of weeks) if (o.items) while (o.items.length < names.length) o.items.push(null)
-  const d = { bubbleItems: names, bubbleTrend: old.bubbleTrend ?? [], watch: loadWatch().tickers, days: Object.keys(loadDays()), en: english(), weeks }
+  const d = { bubbleItems: names, bubbleTrend: old.bubbleTrend ?? [], watch: loadWatch().tickers, days: Object.keys(loadDays()), ...(fs.existsSync(path.join(DATA, 'record.js')) ? { record: 1 } : {}), en: english(), weeks }
   write(path.join(DATA, 'index.js'), `WEEKLY.index(${lines(d, 2)});\n`); stamp()
   return d
 }

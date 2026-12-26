@@ -44,12 +44,10 @@ globalThis.Plan = (() => {
   /** The buy point of the last day, by the plan of the day before: {kind: 'turn', line, was: the kind of that plan, buy: the close, sl: the day's low}, or null. */
   const turn = (rows, line) => { const k = rows.length > LINES[2] && look(rows.slice(0, -1)), e = k && rule(k, line), day = rows.at(-1); return e && met(e, day) ? { kind: 'turn', line: e.line, was: e.kind, buy: cent(day[4]), sl: cent(day[3]) } : null }
   /**
-   * What became of a plan made on day i of rows: null when no day of the next five was one to buy on, else {i, px, sl: bought when, at what price and with which stop, out: the day it was sold for good, or null while part of it is still held, k: how many of the targets it reached, r: what it made, in multiples of the risk; an open one at the last close}.
+   * What became of a stock bought at the close of day `at`, with the stop at that day's low: {i, px, sl: bought when, at what price and with which stop, out: the day it was sold for good, or null while part of it is still held, k: how many of the targets it reached, r: what it made, in multiples of the risk; an open one at the last close}.
    * A third is sold at each target, and at the first one the stop goes up to the entry; the rest goes on a close under the 10-day average. cost: of buying and selling, as a share of the price.
    */
-  const trade = (rows, i, e, cost = 0.001) => {
-    let at = -1; for (let q = i + 1; q <= Math.min(i + 5, rows.length - 1); q++) if (met(e, rows[q])) { at = q; break }
-    if (at < 0) return null
+  const follow = (rows, at, cost = 0.001) => {
     const px = rows[at][4], sl = rows[at][3], risk = px - sl, net = (p) => (p * (1 - cost / 2) - px * (1 + cost / 2)) / risk, goal = GAIN.map((g) => px + g * risk); let stop = sl, got = 0, share = 1, k = 0, sum = 0
     const done = (p, out) => ({ i: at, px, sl, out, k, r: got + share * net(p) })
     for (let q = at + 1; q < rows.length; q++) {
@@ -59,6 +57,8 @@ globalThis.Plan = (() => {
     }
     return done(rows.at(-1)[4], null)
   }
+  /** The same for a plan made on day i: null when no day of the next five was one to buy on. */
+  const trade = (rows, i, e, cost) => { for (let q = i + 1; q <= Math.min(i + 5, rows.length - 1); q++) if (met(e, rows[q])) return follow(rows, q, cost); return null }
 
-  return { LINES, TIGHT, BACK, STOP, GAIN, cent, place, look, short, ready, rule, make, wrong, met, turn, trade }
+  return { LINES, TIGHT, BACK, STOP, GAIN, cent, place, look, short, ready, rule, make, wrong, met, turn, follow, trade }
 })()

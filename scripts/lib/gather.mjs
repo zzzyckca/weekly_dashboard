@@ -19,7 +19,7 @@ export const follow = (rows, index, now, from) => {
 }
 
 /** quick: the run of a weekday evening. The lists, revenue and reporting dates are the ones of the last full run, because Nasdaq does not answer GitHub's machines and none of them changes much within a week. */
-export const gather = async ({ say, week, day, putCallFrom, known, quick }) => {
+export const gather = async ({ say, week, day, putCallFrom, known, quick, also = [] }) => { // also: stocks to ask Yahoo about even if they have dropped off the list
   const cfg = config('config.json'), etfList = config('etfs.json'), names = config('industry-names.json'), watch = loadWatch().tickers, saved = loadLists(), missing = [], t0 = Date.now(), lap = () => ` ${((Date.now() - t0) / 1000).toFixed(0)} 秒`
   // Nasdaq, State Street and the SEC only say how things stand today: right for the week that just ended, not for an older one
   const days = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5, fresh = days(new Date().toISOString().slice(0, 10), day) < 8
@@ -36,11 +36,11 @@ export const gather = async ({ say, week, day, putCallFrom, known, quick }) => {
   say(`    ${asked.length} 檔${lap()}`)
 
   say('2/6 股票日線（Yahoo）')
-  const lost = [], bars = await X.yahoo(['SPY', ...asked.map((r) => r.s), ...inside], { lost })
+  const lost = [], bars = await X.yahoo(['SPY', ...asked.map((r) => r.s), ...inside, ...also], { lost })
   if (!bars.has('SPY') || lost.length > asked.length * 0.03) throw new Error(`Yahoo 有 ${lost.length} 檔股票沒有回應。檢查網路，過一會再跑一次`)
   if (lost.length) missing.push(`Yahoo 股票日線：${lost.length > 12 ? `${lost.length} 檔` : lost.join('、')}`)
   for (const r of asked) r.liquid = r.stock && r.cap >= WORTH && traded(bars.get(r.s)) >= TRADED
-  const list = asked.filter((r) => r.liquid || inside.has(r.s)), keep = new Set(['SPY', ...inside, ...list.map((r) => r.s)]); for (const k of bars.keys()) if (!keep.has(k)) bars.delete(k)
+  const list = asked.filter((r) => r.liquid || inside.has(r.s)), keep = new Set(['SPY', ...inside, ...also, ...list.map((r) => r.s)]); for (const k of bars.keys()) if (!keep.has(k)) bars.delete(k)
   say(`    ${bars.size} 檔，到 ${bars.get('SPY').d.at(-1)}${lap()}`)
 
   say('3/6 ETF、持倉、期貨（Yahoo）')

@@ -53,11 +53,11 @@
   const route = async () => {
     const mine = ++turn, ws = W.toc.weeks, [a, b] = location.hash.slice(1).split('/'), i = Math.max(0, ws.some((q) => q.w === a) ? ws.findIndex((q) => q.w === a) : ws.length - 1), e = ws[i], pe = ws[i - 1], tab = App.tabs[b] ? b : 'overview'
     const from = !e.report && i === ws.length - 1 ? ws.findLast((q) => q.report) : null // the newest week has nothing written before the weekend: until then the last report stands
-    const [now, old, was, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, from && week(from.w), (tab === 'rotation' || tab === 'market') && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
+    const [now, old, was, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, from && week(from.w), (tab === 'rotation' || tab === 'market') && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : tab === 'history' && W.toc.record ? once('data/record.js') : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
     if (tab === 'leaders' && e.stocks) stocks(e.w) // ready by the time one is clicked
     const last = from && report(was); card.close(); cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: last ? carried(last, now.scan) : report(now), carry: last ? from.w : null, PS: old.scan, PR: last ? undefined : report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
     // the week's own charts: ready by the time one is clicked, and the buy points are worked out from them, those of the reader's own from the price files
-    if (/leaders|holdings|plan/.test(tab)) { const l = [e.charts && charts(e.w), ...(tab === 'plan' ? Object.keys(App.ui('plans', {})).filter((s) => !leads(s)).flatMap((s) => [prices(s), 'data/names.js']) : [])].filter((f) => f && !done.has(f)); if (l.length) { await Promise.all(l.map(once)); if (mine === turn) fresh() } }
+    if (/leaders|holdings|plan/.test(tab)) { const l = [e.charts && charts(e.w), tab === 'plan' && W.toc.record && 'data/record.js', ...(tab === 'plan' ? Object.keys(App.ui('plans', {})).filter((s) => !leads(s)).flatMap((s) => [prices(s), 'data/names.js']) : [])].filter((f) => f && !done.has(f)); if (l.length) { await Promise.all(l.map(once)); if (mine === turn) fresh() } }
   }
 
   /** Draws again the parts that had to wait for a file. */

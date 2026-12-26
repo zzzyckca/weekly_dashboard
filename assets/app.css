@@ -77,7 +77,7 @@ h1 { font-size: 30px; line-height: 1.4; font-weight: 700; text-wrap: balance; le
 .none { color: var(--ink2); padding: 18px 0 } .fine { font-size: 13px; color: var(--ink2); margin-top: 10px; max-width: 64em; line-height: 1.65 } .small { font-size: 13.5px; color: var(--ink2); line-height: 1.75; margin-top: 14px } .small .facts li { font-size: 13.5px }
 .alert { background: var(--warnbg); color: var(--ink); padding: 9px 14px; border-left: 3px solid var(--ph2); margin: 18px 0 0; font-size: 14px }
 .sec .alert { margin: 0 0 16px }
-.nb { white-space: nowrap } .carry { margin: 18px 0 0; font-size: 14px; color: var(--ink2) } .carry a, .why.day dd > a { color: var(--accent) } .why.day dd > a { white-space: nowrap; margin-left: .5em }
+.past { margin-top: 26px } .nb { white-space: nowrap } .carry { margin: 18px 0 0; font-size: 14px; color: var(--ink2) } .carry a, .why.day dd > a { color: var(--accent) } .why.day dd > a { white-space: nowrap; margin-left: .5em }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px } .two.w73 { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr) } .three, .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 34px } .four { display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; gap: 28px 32px }
 .cols3 > div + div { border-left: 1px solid var(--line); padding-left: 33px; margin-left: -0px } .cols3 h3 { font-size: 16px; line-height: 1.6; margin-bottom: 6px } .cols3 p { font-size: 14.5px; line-height: 1.85; color: var(--ink) }
 .chip { display: inline-block; font-size: 12.5px; line-height: 1.5; padding: 0 7px; border-radius: 3px; background: var(--hair); color: var(--ink2); white-space: nowrap; font-weight: 500 }

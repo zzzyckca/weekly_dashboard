@@ -26,6 +26,8 @@ Type in another price, or drag its tag on the chart. Fill in the most you want t
 
 The next-week page starts with **Buy points to wait for**: every leader that is close to such an entry, with its entry, SL, TP1, TP2 and next earnings date in one table. **Buy point** marks the ones that got there on the last day: they dipped to the entry and closed back above it. Stocks whose prices you changed are listed too, and one button copies the symbols, for example for a TradingView list.
 
+The history page keeps score: every buy point since November 2025, traded by the rules of the page, with its result in R (the distance from entry to stop). New ones are added with every update.
+
 Earnings dates are also on the enlarged charts and on the leaders and holdings pages, with a warning in the last week before the report. They are the expected dates of Nasdaq's calendar.
 
 The charts on the market page and the rotation map can be dragged and zoomed too. The rotation map and the table of sectors above their 20-day average can be shown by week or by day.
@@ -56,7 +58,7 @@ This only needs Node 18 or later, with no `npm install`. Charts and tables are u
 
 It is `.github/workflows/daily.yml`. It needs no key and no password, and costs nothing for a public repo.
 
-- **Try it**: on GitHub, open **Actions**, choose **每日更新數字** on the left, then **Run workflow**. With the box ticked it only downloads and calculates, and changes nothing. After a few minutes the run's page says which sources answered.
+- **Try it**: on GitHub, open **Actions**, choose **Daily update** on the left, then **Run workflow**. With **Dry run** ticked it only downloads and calculates, and changes nothing. After a few minutes the run's page says which sources answered.
 - **It runs twice**, at 18:47 and 21:17 New York time. The second one is a spare and stops at once when the first has done the work.
 - **It leaves out Nasdaq and the SEC**, which are for the weekend: Nasdaq does not answer GitHub's machines. The stock list, earnings dates and revenue are the last full scan's.
 - **When it fails**, GitHub sends you an email. The page keeps the last numbers and says so after a few days.
@@ -98,6 +100,7 @@ Edit `data/watchlist.json`. Names with `holding: true` get advice in the report;
 | `data/series.js` | Ten years of weekly and three years of daily history | `scan` |
 | `data/days.js` | Five years of SPY and QQQ day by day, with the volume at each price. Keep it: Yahoo only has fine detail for the last 60 days | `scan` |
 | `data/prices/` | Two years of daily prices of every stock and ETF on the pages, about 1,900, in 48 files. The page loads only the file it needs. Written anew by every scan | `scan` |
+| `data/record.js` | Every buy point so far and what became of it. Keep it: finished ones are not worked out again | `scan` |
 | `data/index.js` | One line per week | `scan` and `check` |
 | `data/names.js` | Company names by symbol | `scan` |
 | `data/universe.json` | The stock list of the last full scan, used on weekdays and when Nasdaq cannot be reached | `scan` |
@@ -174,6 +177,8 @@ GitHub 或其他電腦更新了，就先 `git pull`，再重新整理頁面。
 
 下週計劃頁最上面是「可以等的買點」：接近這種買點的領先股全部在一張表，寫明買入、SL、TP1、TP2 和下次財報日。「出現買點」是最後一天已經走到的：盤中跌到買入價，收市又站回上面。改過價的股票也會列出來。按一下可以複製全部代號，例如貼到 TradingView 的清單。
 
+歷史頁有買點的成績：2025 年 11 月以來每一次買點，照頁面的規則買賣，結果用 R（買入價到停損的距離）表示。每次更新會接著記。
+
 放大的圖、領先股頁和持倉頁都有財報日，公布前一週會提醒。日期是 Nasdaq 日曆的預計。
 
 大市頁的圖和輪動圖也可以拖動和縮放。輪動圖和「板塊內站上 20 日線的比例」可以選每週或每日。
@@ -204,7 +209,7 @@ node scripts/weekly.mjs scan
 
 設定在 `.github/workflows/daily.yml`，不用任何金鑰或密碼，公開的 repo 不收費。
 
-- **試一次**：到 GitHub 的 **Actions** 頁，左邊選**每日更新數字**，按 **Run workflow**。勾著「只試跑」就只下載和計算，不改任何檔案。幾分鐘後，那一次的頁面會寫明哪些來源取得到。
+- **試一次**：到 GitHub 的 **Actions** 頁，左邊選 **Daily update**，按 **Run workflow**。勾著 **Dry run** 就只下載和計算，不改任何檔案。幾分鐘後，那一次的頁面會寫明哪些來源取得到。
 - **每晚跑兩次**，紐約時間 18:47 和 21:17。第二次是備用，第一次做好了就會馬上結束。
 - **平日不問 Nasdaq 和 SEC**，留到週末才問：Nasdaq 不回應 GitHub 的機器。股票名單、財報日和營收沿用上一次完整掃描的。
 - **失敗的時候**，GitHub 會寄電郵給你。頁面會停在上一次的數字，過幾天會寫明。
@@ -246,6 +251,7 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 | `data/series.js` | 十年每週、三年每日的長線數據 | `scan` |
 | `data/days.js` | SPY 和 QQQ 五年的每一天，連同每個價位的成交量。不要刪：Yahoo 只保留最近 60 天的細節 | `scan` |
 | `data/prices/` | 頁面上每一檔股票和 ETF 兩年的日線，約 1,900 檔，分成 48 個檔案，頁面只載入用到的那一個。每次掃描整批重寫 | `scan` |
+| `data/record.js` | 至今每一次買點和結果。不要刪：已經賣出的不會重算 | `scan` |
 | `data/index.js` | 每週一行的目錄 | `scan` 和 `check` |
 | `data/names.js` | 股票代號對公司名 | `scan` |
 | `data/universe.json` | 上次完整掃描的股票名單，平日和 Nasdaq 連不上時沿用 | `scan` |

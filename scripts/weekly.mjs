@@ -32,7 +32,7 @@ const scan = async () => {
   const known = D.loadSeries(), had = D.tryLoad(D.scanPath(week)); if (opt.daily && !opt.dry && !opt.force && had?.asof === last && !had.missing?.length) return say(`數字已經到 ${last}，不用再做`)
   if (opt.daily) patience.busy = 12
   say(part ? `掃描 ${week} 這一週，到 ${last} 收市為止` : `掃描 ${week} 這一週（最後交易日 ${last}）`)
-  const g = await gather({ say, week, day: last, putCallFrom: addDays(last, known ? -30 : -380), known, quick: opt.daily }), { ctx } = g, have = ctx.ix.at(-1)
+  const g = await gather({ say, week, day: last, putCallFrom: addDays(last, known ? -30 : -380), known, quick: opt.daily, also: (D.loadRecord()?.rows ?? []).filter((r) => !r[5]).map((r) => r[1]) }), { ctx } = g, have = ctx.ix.at(-1)
   if (have < last) stop(`美股日線只到 ${have}，還沒有 ${last}。收市後一小時左右再跑`)
   const t = ctx.ix.indexOf(last); if (t < 0) stop(`美股日線缺 ${last} 這一天。如果當天臨時休市，把日期加進 scripts/config.json 的 closed`)
   const gaps = sessions(ctx.ix[t - 60], last, closed).filter((d) => !ctx.ix.includes(d)); if (gaps.length) stop(`美股日線缺 ${gaps.join('、')}。資料源通常一兩天內會補上；若是臨時休市，把日期加進 scripts/config.json 的 closed`)
@@ -56,6 +56,7 @@ const scan = async () => {
     const pc = [...(known?.pc?.d ?? []).map((d, i) => [d, known.pc.t[i], known.pc.e[i]]), ...g.pc].sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(-520), cp = g.src.fred.get(B.FRED.cp)
     D.saveSeries({ ...m, d: D.mergeDaily(known?.d, B.dailySeries(ctx, i0, t)), pc: { d: pc.map((x) => x[0]), t: pc.map((x) => x[1]), e: pc.map((x) => x[2]) }, cp: cp ? { m: cp.map((x) => x[0].slice(0, 7)), v: cp.map((x) => x[1]) } : known?.cp, fed: [...(known?.fed ?? []).filter((x) => x.w !== week), ...(fed ? [fed] : [])].sort((a, b) => (a.w < b.w ? -1 : 1)).slice(-60) })
   }
+  if (!known || week >= known.w.at(-1)) D.saveRecord(B.record(ctx, D.loadRecord(), t))
   D.saveLists(g.lists); D.buildIndex()
   const fomc = g.cfg.fomc.at(-1); if (Date.parse(fomc) - Date.parse(last) < 200 * 864e5) say(`\n提醒：scripts/config.json 的 fomc 只到 ${fomc}，到 federalreserve.gov 查下一年的會議日期補上`)
   say('\n' + brief(week)); if (g.missing.length) say(`\n注意，這次${lost}`)
