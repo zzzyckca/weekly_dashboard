@@ -70,7 +70,7 @@ const PRICES = path.join(DATA, 'prices')
 /** data/prices/: the days of every stock and ETF, spread over a fixed number of files. A symbol that is not in the new book any more keeps the days it had, because older weeks still name it. */
 export const savePrices = ({ d, s }) => {
   const files = Array.from({ length: Volume.SHELVES }, () => ({}))
-  for (let i = 0; i < files.length; i++) { const old = tryLoad(path.join(PRICES, `${Volume.nameOf(i)}.js`)); for (const [k, e] of Object.entries(old?.s ?? {})) { if (s.has(k)) continue; const l = Volume.unpack(e, old.d).filter((r) => r[0] >= d[0]); if (l.length >= 5) files[i][k] = Volume.pack(l, d, { candles: Math.min(Volume.KEEP - Volume.BEFORE, e.b.length / 4), volume: true }) } }
+  for (let i = 0; i < files.length; i++) { const old = tryLoad(path.join(PRICES, `${Volume.nameOf(i)}.js`)); for (const [k, e] of Object.entries(old?.s ?? {})) { if (s.has(k)) continue; const l = Volume.unpack(e, old.d).filter((r) => r[0] >= d[0]); if (l.length >= 5) files[i][k] = Volume.pack(l, d, { candles: e.b.length / 4, volume: true }) } }
   for (const [k, e] of s) files[Volume.shelf(k)][k] = e
   files.forEach((f, i) => write(path.join(PRICES, `${Volume.nameOf(i)}.js`), `WEEKLY.prices(${i}, ${lines({ d, s: Object.fromEntries(Object.entries(f).sort((a, b) => (a[0] < b[0] ? -1 : 1))) }, 2)});\n`))
 }
@@ -113,7 +113,7 @@ export const buildIndex = () => {
     weeks.push(o)
   }
   for (const o of weeks) if (o.items) while (o.items.length < names.length) o.items.push(null)
-  const d = { bubbleItems: names, bubbleTrend: old.bubbleTrend ?? [], watch: loadWatch().tickers, en: english(), weeks }
+  const d = { bubbleItems: names, bubbleTrend: old.bubbleTrend ?? [], watch: loadWatch().tickers, days: Object.keys(loadDays()), en: english(), weeks }
   write(path.join(DATA, 'index.js'), `WEEKLY.index(${lines(d, 2)});\n`); stamp()
   return d
 }

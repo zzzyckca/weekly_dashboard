@@ -8,7 +8,7 @@ window.WEEKLY = {
   english(w, d) { (this.weeks[w] ??= {}).english = d }, words(d) { this.en = d }, days(d) { this.daily = d }, prices(i, d) { this.shelves[i] = d },
 }
 window.App = (() => {
-  const A = { tabs: {}, live: {}, inner: {}, order: {}, lang: 'zh' }
+  const A = { tabs: {}, live: {}, inner: {}, order: {}, views: {}, lang: 'zh' } // views: place on the page -> the stretch its charts show
 
   // ---- language: the pages are written in Chinese. assets/en.js has the English for every text, keyed by the Chinese.
   const en = () => A.lang === 'en'

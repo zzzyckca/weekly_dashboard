@@ -88,7 +88,7 @@ export const chartWeek = (ctx, friday, scan, hours, rows) => {
 /** Two years of daily prices of the given symbols, for data/prices/ (see Volume.pack): {d: sessions, s: Map symbol -> days in short}. */
 export const priceBook = (ctx, t, symbols) => {
   const from = Math.max(0, t + 1 - Volume.KEEP), d = ctx.ix.slice(from, t + 1), s = new Map()
-  for (const k of symbols) { const x = aligned(ctx, ctx.watch.find((w) => w.t === k)?.y ?? k), l = []; if (!x) continue; for (let i = from; i <= t; i++) if (x.c[i] === x.c[i]) l.push([ctx.ix[i], x.o[i], x.h[i], x.l[i], x.c[i], x.v[i] || 0]); if (l.length >= 5) s.set(k, Volume.pack(l, d, { candles: Volume.KEEP - Volume.BEFORE, volume: true })) }
+  for (const k of symbols) { const x = aligned(ctx, ctx.watch.find((w) => w.t === k)?.y ?? k), l = []; if (!x) continue; for (let i = from; i <= t; i++) if (x.c[i] === x.c[i]) l.push([ctx.ix[i], x.o[i], x.h[i], x.l[i], x.c[i], x.v[i] || 0]); if (l.length >= 5) s.set(k, Volume.pack(l, d, { candles: Volume.KEEP, volume: true })) }
   return { d, s }
 }
 

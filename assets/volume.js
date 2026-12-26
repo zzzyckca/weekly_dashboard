@@ -29,10 +29,26 @@ globalThis.Volume = (() => {
   /** {lo, step, v: volume in each step from lo up, all, va: [VAL, POC, VAH]}. lo: the number of the first step. POC is the middle of the fullest step. */
   const profile = (lo, step, v, [a, top, z] = area(v) ?? []) => { const p = (n) => Math.round((lo + n) * step * 1e4) / 1e4; return a === undefined ? null : { lo: p(0), step, v, all: v.reduce((x, y) => x + y, 0), va: [p(a), p(top + 0.5), p(z + 1)] } }
 
-  /** The same for candles of which only the day's volume is known, spread evenly from the low to the high of each day. rows: [[date, open, high, low, close, volume], ...] */
-  const rough = (rows) => {
-    const l = rows.filter((r) => r[5] > 0).map((r) => [r[2], r[3], r[5]]); if (!l.length) return null
-    const step = stepOf(Math.max(...rows.map((r) => r[2])) - Math.min(...rows.map((r) => r[3]))), [lo, v] = pour(l, step); return profile(lo, step, v)
+  /**
+   * What hourly bars tell about six months of a stock, for use on any other stretch: {from, to, p, lean}. p: the profile as stockProfile gives it. rows: the days it was made from.
+   * lean(x, y): how many times as much was traded between two prices as an even spread of every day's volume would put there.
+   */
+  const known = (p, rows) => {
+    const step = p[1], share = (v) => { const all = v.reduce((x, y) => x + y, 0); let s = 0; return [0, ...v.map((x) => (s += x) / all)] }, l = rows.filter((r) => r[5] > 0).map((r) => [r[2], r[3], r[5]]), span = { from: rows[0][0], to: rows.at(-1)[0], p }; if (!l.length) return { ...span, lean: () => 1 } // a listing without daily volumes
+    const [lo, d] = pour(l, step), real = share(p.slice(5)), even = share(d)
+    const below = (c, first, x) => { const i = Math.max(0, Math.min(c.length - 1, x / step - first)), k = Math.floor(i); return c[k] + ((c[k + 1] ?? 1) - c[k]) * (i - k) }
+    return { ...span, lean: (x, y) => { const e = below(even, lo, y) - below(even, lo, x); return e > 1e-9 ? (below(real, p[0], y) - below(real, p[0], x)) / e : 1 } }
+  }
+  /**
+   * The profile of a stretch of days of which only the volume is known: each day's is spread evenly from its low to its high.
+   * six: what is known about six months (see above). Over exactly those days it is the profile itself, and other stretches lean the way it does. Without it the levels are off by 1 to 2% of the price on average, with it by about half of that.
+   * rows: [[date, open, high, low, close, volume], ...]
+   */
+  const rough = (rows, six) => {
+    const bars = (l) => l.map((r) => [r[2], r[3], r[5]]), l = rows.filter((r) => r[5] > 0); if (six && rows[0][0] === six.from && rows.at(-1)[0] === six.to) return profile(six.p[0], six.p[1], six.p.slice(5), six.p.slice(2, 5)); if (!l.length) return null
+    const step = stepOf(Math.max(...rows.map((r) => r[2])) - Math.min(...rows.map((r) => r[3]))), [lo, v] = pour(bars(l), step), q = six ? l.filter((r) => r[0] >= six.from && r[0] <= six.to) : []
+    if (q.length) { const [first, w] = pour(bars(q), step); w.forEach((n, i) => { const k = first + i; v[k - lo] += n * (six.lean(k * step, (k + 1) * step) - 1) }) }
+    return profile(lo, step, v)
   }
 
   /** The volume profile of a list of days. */
@@ -108,5 +124,5 @@ globalThis.Volume = (() => {
     return { adr: (100 * m.reduce((a, r) => a + r[2] / r[3] - 1, 0)) / m.length, dv: l.reduce((a, r) => a + (r[5] || 0) * r[4], 0) / l.length / 1e6, dd: 100 * dd }
   }
 
-  return { HALF, CANDLES, BEFORE, KEEP, SHELVES, shelf, nameOf, pour, stepOf, area, profile, rough, at, stepFor, weeks, weekOf, weekMean, pack, unpack, traits }
+  return { HALF, CANDLES, BEFORE, KEEP, SHELVES, shelf, nameOf, pour, stepOf, area, profile, known, rough, at, stepFor, weeks, weekOf, weekMean, pack, unpack, traits }
 })()

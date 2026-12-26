@@ -183,7 +183,7 @@ git gc --quiet
 
 - 只提交 `data` 和 `index.html`。`index.html` 只有檔案後面的版本號 `?v=` 會變，由程式改，讓瀏覽器馬上拿到新數字。
 - 被拒（遠端有新 commit）：`git -c rebase.autoStash=true pull --rebase origin <分支名>` 之後再推一次。再失敗就回報，不要 force push。
-- 最後一行 `git gc` 只整理這部電腦的 `.git`：`data/prices/` 每週整批重寫，不整理的話，`.git` 每週多約 5 MB，整理後只多約 0.1 MB。失敗也不影響週報。
+- 最後一行 `git gc` 只整理這部電腦的 `.git`：`data/prices/` 每週整批重寫，不整理的話，`.git` 每週多約 7 MB，整理後只多約 0.1 MB。失敗也不影響週報。
 
 ## 8. 回報
 

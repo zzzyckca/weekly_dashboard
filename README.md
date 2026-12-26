@@ -18,9 +18,9 @@ The menu at the top right switches between Chinese and English, and the browser 
 
 The overview has a daily chart with two tabs, SPY and QQQ, each with its key levels and a volume profile with VAH, POC and VAL. The lines are the 20-day (blue), 50-day (green), 30-week (orange) and 200-day (purple) averages. Buttons choose one month to five years. Drag the chart to move it, click it and scroll to zoom (two fingers on a phone), and double-click to go back. The volume profile follows the days on screen. **Full screen** opens the chart over the whole window: the left and right arrow keys change the week, and Esc closes it.
 
-Every holding opens to a chart of its last six months, with the same lines and VAH, POC and VAL.
+On the overview, market, rotation, leaders and holdings pages, click any stock or ETF to see its chart and numbers up close. On the rotation page, open a sector, an industry or a theme first to see its stocks. The chart has up to two years and works like the one on the overview, except that it zooms without a click first. The left and right arrow keys go to the next one in the list and keep the same stretch of time, also in full screen. Esc closes it.
 
-On the overview, market, rotation and leaders pages, click any stock or ETF to see its chart and numbers up close. On the rotation page, open a sector, an industry or a theme first to see its stocks. The left and right arrow keys go to the next one in the list, and Esc closes it.
+The charts on the market page and the rotation map can be dragged and zoomed too.
 
 The button at the top right switches between light and dark.
 
@@ -142,9 +142,9 @@ Historical statistics and personal research notes, not investment advice.
 
 總覽的日線圖有 SPY 和 QQQ 兩個分頁，各有關鍵價位和成交量分布，標明 VAH、POC、VAL。四條線是 20 日線（藍）、50 日線（綠）、30 週線（橙）和 200 日線（紫）。按鈕可以選一個月到五年。拖動圖可以左右移，點一下圖再捲動可以縮放（手機用兩指），連點兩下還原。成交量分布會跟著圖上的日子重新計算。按「全螢幕」，圖會鋪滿整個視窗：左右方向鍵換週，Esc 退出。
 
-持倉頁每一檔打開都有最近六個月的走勢圖，一樣有那四條線和 VAH、POC、VAL。
+總覽、大市、輪動、領先股、持倉五頁，點任何一檔股票或 ETF 都會放大，看走勢圖和詳細數字。輪動頁先點開板塊、行業或主題，就看到裡面的股票。圖最多有兩年，用法和總覽的圖一樣，只是不用先點，直接捲動就可以縮放。左右方向鍵換名單裡的下一檔，時間範圍不變，全螢幕時也可以。Esc 關閉。
 
-總覽、大市、輪動、領先股四頁，點任何一檔股票或 ETF 都會放大，看走勢圖和詳細數字。輪動頁先點開板塊、行業或主題，就看到裡面的股票。左右方向鍵換名單裡的下一檔，Esc 關閉。
+大市頁的圖和輪動圖也可以拖動和縮放。
 
 右上角的按鈕切換淺色和深色。
 

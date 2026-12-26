@@ -49,8 +49,8 @@
   }
   const route = async () => {
     const mine = ++turn, ws = W.toc.weeks, [a, b] = location.hash.slice(1).split('/'), i = Math.max(0, ws.some((q) => q.w === a) ? ws.findIndex((q) => q.w === a) : ws.length - 1), e = ws[i], pe = ws[i - 1], tab = App.tabs[b] ? b : 'overview'
-    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, (tab === 'rotation' || tab === 'market') && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : tab === 'holdings' && e.charts ? once(charts(e.w)) : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
-    if (tab === 'leaders') { if (e.charts) once(charts(e.w)); if (e.stocks) stocks(e.w) } // ready by the time one is clicked
+    const [now, old, K] = await Promise.all([week(e.w), pe ? week(pe.w) : {}, (tab === 'rotation' || tab === 'market') && e.stocks ? stocks(e.w) : tab === 'overview' ? once('data/days.js') : null]), same = cur && cur.w === e.w && cur.tab === tab; if (mine !== turn) return; if (cur && cur.tab !== tab) zoom(false)
+    if ((tab === 'leaders' || tab === 'holdings') && e.charts) once(charts(e.w)); if (tab === 'leaders' && e.stocks) stocks(e.w) // ready by the time one is clicked
     card.close(); cur = { w: e.w, e, pe, tab, K, now, S: now.scan, R: report(now), PS: old.scan, PR: report(old), toc: W.toc, L: W.long, li: W.long ? W.long.w.indexOf(e.w) : -1 }; draw(same)
   }
 
@@ -62,18 +62,22 @@
 
   // ---- a stock or an ETF up close, and on to the next one in the list it was opened from
   const card = $('#card'); let row = null
-  /** The files a close-up needs: a leader or a holding has its chart in the week's own file, everything else in data/prices/. */
-  const files = (s) => {
-    const lead = cur.S.stocks.some((r) => r.s === s), own = cur.e.charts && (lead || W.toc.watch.some((r) => r.t === s)), f = charts(cur.w), none = !own || (done.has(f) && !cur.now.charts?.s[s])
-    return [own && f, (none || !lead) && `data/prices/${Volume.nameOf(Volume.shelf(s))}.js`, ...(lead || !cur.e.stocks || cur.S.etfs.some((r) => r.s === s) ? [] : lists(cur.w))].filter(Boolean)
-  }
+  /** The files with a symbol's days: five years of the few in data/days.js, two years of everything else, and for a leader or a holding also the week's own file. */
+  const leads = (s) => cur.S.stocks.some((r) => r.s === s), prices = (s) => `data/prices/${Volume.nameOf(Volume.shelf(s))}.js`, days = (s) => (W.toc.days?.includes(s) ? ['data/days.js'] : [cur.e.charts && (leads(s) || W.toc.watch.some((r) => r.t === s)) && charts(cur.w), prices(s)].filter(Boolean))
+  /** And with what the close-up says about it. */
+  const files = (s) => [...new Set([...days(s), prices(s)]), ...(leads(s) || !cur.e.stocks || cur.S.etfs.some((r) => r.s === s) ? [] : lists(cur.w))], due = (l) => l.some((f) => !done.has(f))
+  App.waiting = (s) => due(days(s))
+  const put = () => { card.innerHTML = App.card(cur, row.list[row.i], [row.i + 1, row.list.length]); card.append(tip); Charts.mount(card); Charts.sweep() }
   const flip = async (i) => {
-    const mine = (row = { ...row, i }), s = row.list[i], late = () => files(s).some((f) => !done.has(f)), put = () => { card.innerHTML = App.card(cur, s, [i + 1, row.list.length], late()); card.append(tip); Charts.mount(card); Charts.sweep() }
-    hide(); put(); card.scrollTop = 0; while (late()) { await Promise.all(files(s).map(once)); if (row !== mine || !card.open) return; put() }
-    const next = row.list[i + 1]; if (next) files(next).forEach(once)
+    const mine = (row = { ...row, i }), l = files(row.list[i]); hide(); put(); card.scrollTop = 0; if (due(l)) { await Promise.all(l.map(once)); if (row !== mine || !card.open) return; put() }
+    if (App.tall) grow(); const next = row.list[i + 1]; if (next) files(next).forEach(once)
   }
+  /** Its chart over the whole window, and back. */
+  const tall = (on) => { App.tall = on ? innerHeight : 0; card.classList.toggle('tall', on); put(); if (on) grow(); card.scrollTop = 0; $('[data-tall]', card)?.focus({ preventScroll: true }) }
+  const grow = () => { const el = $('.chart', card), h = el && Math.round(innerHeight - el.getBoundingClientRect().top - 12); if (el && h !== App.tall) { App.tall = h; put() } }
+  addEventListener('resize', () => { if (App.tall && card.open) grow() })
   const step = (n) => { const i = row.i + n; if (!n) return card.close(); if (i < 0 || i >= row.list.length) return; flip(i); (card.querySelector(`[data-step="${n}"]:enabled`) ?? card.querySelector('[data-step="0"]')).focus({ preventScroll: true }) }
-  card.addEventListener('close', () => { if (card.open) return; hide(); document.body.append(tip); card.innerHTML = ''; Charts.sweep() })
+  card.addEventListener('close', () => { if (card.open) return; hide(); App.tall = 0; card.classList.remove('tall'); document.body.append(tip); card.innerHTML = ''; Charts.sweep() })
   card.addEventListener('scroll', () => hide()); card.addEventListener('click', (ev) => { if (ev.target === card) card.close() }) // beside it
 
   // ---- clicks
@@ -87,9 +91,10 @@
     else if (d.ui) { App.set(d.ui, d.v); again(el) }
     else if (d.sort) { App.set(`sort-${d.sort}`, [+d.i, +d.dir]); again(el) }
     else if (d.open) { App.toggle(el); hide() }
-    else if (d.card) { const list = App.order[d.of]; card.showModal(); row = { list }; flip(list.indexOf(d.card)) }
+    else if (d.card) { const list = App.order[d.of]; delete App.views.card; card.showModal(); row = { list }; flip(list.indexOf(d.card)) }
+    else if (d.tall !== undefined) tall(!App.tall)
     else if (d.step) step(+d.step)
-    else if (d.span) { App.set('span', d.span); App.view.free = false; again(el) }
+    else if (d.span) { const v = App.views[d.view]; App.set(d.key, d.span); home(Object.assign(v, { on: d.span, span: +d.days })) }
     else if (d.zoom !== undefined) { zoom(!App.zoom); draw(true); if (!App.zoom) scrollTo(0, back); $('[data-zoom]').focus({ preventScroll: true }) }
     else if (d.rest !== undefined) { el.closest('.in').classList.add('full'); hide() }
     else if (d.more) { App.set(`more-${d.more}`, +d.n); again(el) }
@@ -105,29 +110,35 @@
     else if (el.tagName === 'SELECT' && el.dataset.ui) { App.set(el.dataset.ui, el.value); again(el) }
   })
   document.addEventListener('input', (ev) => { const el = ev.target; if (el.type !== 'search') return; App.set(el.dataset.ui, el.value); const at = el.selectionStart; again(el); const n = document.querySelector(`input[data-ui="${el.dataset.ui}"]`); n.focus(); n.setSelectionRange(at, at) })
-  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && App.zoom) return $('[data-zoom]').click(); if (card.open) { const n = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (n) { ev.preventDefault(); step(n) } return } if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const b = $(ev.key === 'ArrowLeft' ? '#when button:first-of-type' : ev.key === 'ArrowRight' ? '#when button:last-of-type' : '#none'); if (b && !b.disabled) { ev.preventDefault(); b.click() } })
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && App.zoom) return $('[data-zoom]').click(); if (card.open) { if (ev.key === 'Escape' && App.tall) { ev.preventDefault(); return tall(false) } const n = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]; if (n) { ev.preventDefault(); step(n) } return } if (/INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) || ev.metaKey || ev.ctrlKey || ev.altKey) return; const b = $(ev.key === 'ArrowLeft' ? '#when button:first-of-type' : ev.key === 'ArrowRight' ? '#when button:last-of-type' : '#none'); if (b && !b.disabled) { ev.preventDefault(); b.click() } })
 
-  // ---- the daily chart: drag it to the side; zoom with the wheel or two fingers; a double click brings the chosen stretch back.
-  // On the page the wheel scrolls, until the chart has been clicked. It is the page's again once the pointer leaves the chart. Ctrl and the wheel always zoom.
-  const held = new Map(), chartAt = (e) => e.target.closest?.('.chart[data-view]'); let armed = null, due = 0
+  // ---- charts that can be moved through: drag one to the side; zoom with the wheel or two fingers; a double click brings the chosen stretch back.
+  // On the page the wheel scrolls, until the chart has been clicked. It is the page's again once the pointer leaves the chart. In a close-up, over the whole window or with Ctrl the wheel zooms at once.
+  const held = new Map(), chartAt = (e) => e.target.closest?.('.chart[data-move]'); let armed = null, frame = 0
   const arm = (el) => { armed?.classList.remove('armed'); armed = el; armed?.classList.add('armed') }
-  const shift = (el, how) => { if (!Charts.move(el, how)) return; hide(); due ||= requestAnimationFrame(() => { due = 0; if (!el.isConnected) return; Charts.redraw(el); $('[data-live="dayT"]').innerHTML = App.live.dayT(); for (const b of document.querySelectorAll('[data-span]')) b.setAttribute('aria-pressed', 'false') }) }
+  /** Draws again what shows a stretch: its charts, the numbers that go with them (the block with a T behind the name) and the buttons. */
+  const redraw = (v) => { for (const el of Charts.twins(v)) Charts.redraw(el); const t = $(`[data-live="${v.id}T"]`); if (t) t.innerHTML = App.live[`${v.id}T`](); for (const b of document.querySelectorAll(`[data-view="${v.id}"]`)) b.setAttribute('aria-pressed', !v.free && b.dataset.span === v.on) }
+  const home = (v) => { if (v.home) { hide(); return redraw(v.home()) } const len = Math.min(v.n - v.from, v.span); hide(); redraw(Object.assign(v, { a: v.n - len, b: v.n, free: false })) }
+  const shift = (el, how) => { if (!Charts.move(el, how)) return; hide(); frame ||= requestAnimationFrame(() => { frame = 0; if (el.isConnected) redraw(Charts.viewOf(el)) }) }
   Charts.wheel = (e) => {
-    const el = e.currentTarget, u = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1, dy = e.deltaY * u, pinch = e.ctrlKey || e.metaKey; if (!(pinch || App.zoom || armed === el)) return; e.preventDefault()
-    shift(el, Math.abs(e.deltaX) > Math.abs(e.deltaY) ? { by: -e.deltaX * u } : { zoom: Math.exp(pinch ? Math.max(-20, Math.min(20, dy)) * 0.01 : Math.max(-150, Math.min(150, dy)) * 0.0015), x: e.clientX - el.getBoundingClientRect().left })
+    const el = e.currentTarget, u = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1, dy = e.deltaY * u, pinch = e.ctrlKey || e.metaKey; if (!(pinch || App.zoom || armed === el || card.contains(el))) return; e.preventDefault()
+    shift(el, Math.abs(e.deltaX) > Math.abs(e.deltaY) ? { by: -e.deltaX * u, y: 0 } : { zoom: Math.exp(pinch ? Math.max(-20, Math.min(20, dy)) * 0.01 : Math.max(-150, Math.min(150, dy)) * 0.0015), x: e.clientX - el.getBoundingClientRect().left, y: e.clientY - el.getBoundingClientRect().top })
   }
-  document.addEventListener('pointerdown', (e) => { const el = chartAt(e); if (!el || e.button) return; held.set(e.pointerId, { el, x: e.clientX, y: e.clientY, x0: e.clientX }); if (e.pointerType === 'mouse') { arm(el); e.target.setPointerCapture?.(e.pointerId) } })
+  document.addEventListener('pointerdown', (e) => { const el = chartAt(e); if (!el || e.button) return; held.set(e.pointerId, { el, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (e.pointerType === 'mouse') { arm(el); e.target.setPointerCapture?.(e.pointerId) } })
   document.addEventListener('pointermove', (e) => {
     const h = held.get(e.pointerId); if (!h) { if (armed && chartAt(e) !== armed) arm(null); return }
     const o = [...held.values()].find((q) => q !== h && q.el === h.el), far = (p) => Math.max(24, Math.hypot(p.x - o.x, p.y - o.y)), to = { x: e.clientX, y: e.clientY }
-    if (o) { h.go = o.go = true; shift(h.el, { zoom: far(h) / far(to), by: (to.x - h.x) / 2, x: (to.x + o.x) / 2 - h.el.getBoundingClientRect().left }) } else if (h.go || Math.abs(to.x - h.x0) > 4) { h.go = true; h.el.classList.add('drag'); shift(h.el, { by: to.x - h.x }) } else return
+    if (o) { h.go = o.go = true; const r = h.el.getBoundingClientRect(); shift(h.el, { zoom: far(h) / far(to), by: (to.x - h.x) / 2, up: (to.y - h.y) / 2, x: (to.x + o.x) / 2 - r.left, y: (to.y + o.y) / 2 - r.top }) } else if (h.go || Math.abs(to.x - h.x0) > 4 || (Charts.viewOf(h.el)?.move && Math.abs(to.y - h.y0) > 4)) { h.go = true; h.el.classList.add('drag'); shift(h.el, { by: to.x - h.x, up: to.y - h.y }) } else return
     Object.assign(h, to)
   })
   for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => { held.get(e.pointerId)?.el.classList.remove('drag'); held.delete(e.pointerId) })
-  document.addEventListener('dblclick', (e) => { if (!chartAt(e)) return; App.view.free = false; const box = $('[data-live="day"]'); box.innerHTML = App.live.day(); Charts.mount(box); Charts.sweep(); if (!App.zoom) arm(box.querySelector('.chart')) })
+  document.addEventListener('dblclick', (e) => { const el = chartAt(e); if (el) home(Charts.viewOf(el)) })
 
-  // charts inside a closed row have no width yet
-  document.addEventListener('toggle', (ev) => { if (ev.target.open) Charts.mount(ev.target) }, true)
+  // charts inside a closed row have no width yet, and those of the holdings no files either
+  document.addEventListener('toggle', async (ev) => {
+    if (!ev.target.open) return; Charts.mount(ev.target); const box = $('[data-live^="h-"]', ev.target), s = box?.dataset.live.slice(2); if (!box || $('.chart', box)) return
+    await Promise.all(days(s).map(once)); if (box.isConnected && !$('.chart', box)) { box.innerHTML = App.live[`h-${s}`](); Charts.mount(box); Charts.sweep() }
+  }, true)
 
   // ---- hover: one tooltip for charts and for anything with data-tip
   const tip = $('#tip'); let on = null

@@ -57,6 +57,7 @@ WEEKLY.index({
 {"t":"META","n":"Meta"},
 {"t":"XLU","n":"公用事業"}
 ],
+"days": ["SPY","QQQ"],
 "en": {
 "健康意外險": "Accident &Health Insurance",
 "廣告": "Advertising",

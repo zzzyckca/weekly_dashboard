@@ -15,11 +15,12 @@
 - 數據直接向來源下載（Yahoo、Nasdaq、State Street、SEC、財政部、FRED、Cboe），不用別人整理好的資料庫。
 - 某個來源取不到時，寫進 `missing`，讓頁面和終端機都說出來，不要用舊數字或猜測補上。只有股票名單和營收增長可以沿用上次，並且要註明「沿用上次」。
 - 總覽的日線圖讀 `data/days.js`：SPY 和 QQQ 五年的每一天，連同每個價位的成交量。只有總覽會載入。格式、成交量分布和 30 週線的算法都在 `assets/volume.js`，頁面和 `scripts/` 共用同一份。
-- 持倉和領先股的走勢圖讀 `data/weeks/日期.charts.js`。圖是固定的六個月，不能拖動或縮放。日線用 `assets/volume.js` 的 `pack` 和 `unpack` 壓縮，成交量分布由 `scripts/lib/calc.mjs` 的 `stockProfile` 用小時線算好。
-- 其他股票和 ETF 的走勢圖讀 `data/prices/`：每檔兩年日線，按代號分到 48 個檔案（`Volume.shelf`），點開時只載入那一個。成交量分布在頁面上用日線估算（`Volume.rough`），圖上要註明是估算。這批檔案只留最近兩年，所以約八個月前的週，圖會愈來愈短。
+- 股票和 ETF 的走勢圖讀 `data/prices/`：每檔兩年日線，按代號分到 48 個檔案（`Volume.shelf`），點開時只載入那一個。日線用 `assets/volume.js` 的 `pack` 和 `unpack` 壓縮。這批檔案只留最近兩年，所以愈舊的週，圖能往前看的日子愈少。
+- 成交量分布跟著圖上的日子，在頁面上用日線估算（`Volume.rough`），估算的要標「約數」。持倉和領先股另外讀 `data/weeks/日期.charts.js`：`scripts/lib/calc.mjs` 的 `stockProfile` 用小時線算好最近六個月，圖剛好是那六個月就直接用，其他範圍拿它修正估算（`Volume.known`）。
+- 可以拖動和縮放的圖都共用一套：`assets/tabs.js` 的 `stretch` 決定顯示哪一段，記在 `App.views`；手勢在 `assets/app.js`；`Charts.twins` 讓同一段的圖一起動。個股的圖都用 `daily`，不要另外寫一種。
 - 頁面上凡是列出股票或 ETF 的地方，都用 `App.see` 做成可以點開，並把那份名單放進 `App.order`，左右鍵才會跟著名單走。放大的視窗是 `App.card`，三種內容：領先股、其他股票、ETF。
 - `days.js` 不要刪。Yahoo 只保留 60 天的五分鐘線，過了就補不回來；`scan` 會保留已有的，再接著寫。
-- 日線圖要加另一檔：改 `scripts/lib/build.mjs` 的 `CHARTS`，價位寫在週報的 `levels代號`。
+- 總覽的日線圖要加另一檔：改 `scripts/lib/build.mjs` 的 `CHARTS`，價位寫在週報的 `levels代號`。頁面由 `data/index.js` 的 `days` 知道 `days.js` 有哪幾檔。
 - `index.html` 裡的 `?v=` 是版本號，`scan` 和 `check` 會自動更新，讓瀏覽器馬上拿到新檔。不要手改，但要一起提交。
 - `data/members.json` 記下指數成分股的加入和移出日期，由 `scan` 每週接著寫。來源只公布今天的名單，所以刪了補不回來。
 - 計算的定義寫在 `scripts/lib/calc.mjs` 開頭和頁尾「數據來源與定義」，改了要兩邊一起改。
