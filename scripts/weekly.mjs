@@ -4,7 +4,8 @@
 //   node scripts/weekly.mjs scan --week=2026-12-25  重算某一週（用週五的日期）
 //   node scripts/weekly.mjs brief                   再印一次重點，不下載
 //   node scripts/weekly.mjs new                     開一份空白的文字檔，會沿用的欄位先填好
-//   node scripts/weekly.mjs check                   檢查最新一週的文字檔，並更新 data/index.js
+//   node scripts/weekly.mjs english                 開英文檔，每一段先放中文，等著改寫
+//   node scripts/weekly.mjs check                   檢查最新一週的文字檔（中文和英文），並更新 data/index.js
 // 只用 Node 18 以上內建的功能，不用安裝任何套件。
 import * as B from './lib/build.mjs'
 import * as D from './lib/store.mjs'
@@ -13,6 +14,7 @@ import { gather, lastWeek, saveUniverse } from './lib/gather.mjs'
 import { brief } from './lib/brief.mjs'
 import { checkReport } from './lib/check.mjs'
 import { draft } from './lib/draft.mjs'
+import { englishHints, startEnglish } from './lib/english.mjs'
 
 const [cmd, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.filter((a) => a.startsWith('--')).map((a) => { const [k, ...v] = a.slice(2).split('='); return [k, v.join('=') || '1'] }))
 const say = (s) => console.log(s)
@@ -51,10 +53,12 @@ try {
   if (cmd === 'scan') await scan()
   else if (cmd === 'brief') say(brief(opt.week ? fridayOf(opt.week) : scanned()))
   else if (cmd === 'new') { const w = opt.week ? fridayOf(opt.week) : scanned(); draft(w, opt.force); say(`已開好 data/weeks/${w}.report.js，填好後執行 node scripts/weekly.mjs check`) }
+  else if (cmd === 'english') { const w = opt.week ? fridayOf(opt.week) : D.weekList().at(-1), n = startEnglish(w); say(n ? `已開好 data/weeks/${w}.report.en.js，有 ${n} 段還是中文。逐段改寫成英文，再執行 node scripts/weekly.mjs check` : `data/weeks/${w}.report.en.js 每一段都有英文`) }
   else if (cmd === 'check') {
     const w = opt.week ? fridayOf(opt.week) : D.weekList().at(-1), { errors, warnings } = checkReport(w)
+    if (!errors.length) try { warnings.push(...englishHints(w)) } catch (e) { errors.push(e.message) }
     for (const x of warnings) say(`提醒：${x}`); for (const x of errors) say(`要改：${x}`)
     if (errors.length) stop(`${w} 的文字檔有 ${errors.length} 處要改，改好再跑一次`)
     D.buildIndex(); say(`${w} 沒問題，data/index.js 已更新${warnings.length ? `（${warnings.length} 個提醒可看可不看）` : ''}`)
-  } else say('用法：\n  node scripts/weekly.mjs scan    下載數據並算出這一週\n  node scripts/weekly.mjs brief   再印一次重點\n  node scripts/weekly.mjs new     開一份空白的文字檔\n  node scripts/weekly.mjs check   檢查文字檔並更新目錄')
+  } else say('用法：\n  node scripts/weekly.mjs scan    下載數據並算出這一週\n  node scripts/weekly.mjs brief   再印一次重點\n  node scripts/weekly.mjs new     開一份空白的文字檔\n  node scripts/weekly.mjs english 開英文檔\n  node scripts/weekly.mjs check   檢查文字檔並更新目錄')
 } catch (e) { stop(e.message) }

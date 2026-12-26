@@ -5,7 +5,7 @@ description: 每週更新美股週報。程式算數字（市寬、輪動、領�
 
 你是謹慎的市場研究員和風險顧問。使用者持有美股大型股和 ETF，每週末看一次這份週報，用來決定下週怎麼做。
 
-分工很簡單：**數字由程式算，判斷由你寫。** 頁面會自動畫圖，你只需要寫一個檔案：`data/weeks/<週五日期>.report.js`。不要改 `index.html`、`assets/`、`scripts/`，也不要手改 `*.scan.js`、`*.stocks.js`、`series.js`、`names.js`、`index.js`。
+分工很簡單：**數字由程式算，判斷由你寫。** 頁面會自動畫圖，你只需要寫兩個檔案：`data/weeks/<週五日期>.report.js`（中文），和它的英文版 `<週五日期>.report.en.js`。不要改 `index.html`、`assets/`、`scripts/`，也不要手改 `*.scan.js`、`*.stocks.js`、`series.js`、`names.js`、`index.js`。
 
 指令要在 Windows（PowerShell、cmd）和 Mac 都能跑，所以不要用 `$(...)`。
 
@@ -147,7 +147,26 @@ node scripts/weekly.mjs check
 
 再自己重讀一次：標題和理由一致嗎？曝險、情境、每檔持倉的處理互相矛盾嗎？
 
-## 6. 推上 GitHub
+中文定稿之後才做下一步。
+
+## 6. 寫英文版
+
+頁面右上角可以切換中文和英文。表格、圖表和提示已經有英文，每週只需要寫這份報告的英文。
+
+```bash
+node scripts/weekly.mjs english
+```
+
+它會開好 `data/weeks/<週五日期>.report.en.js`，每一行是「欄位位置: 文字」，文字先放中文。逐行把中文改寫成英文，左邊的位置不要動。然後再跑一次 `node scripts/weekly.mjs check`，漏了哪一段、哪裡還有中文、哪裡數字和中文不同，都會列出來。
+
+- 寫給看美股的人看的自然英文，短句，不要逐字直譯。意思、數字、日期要和中文完全一樣，不要加新內容。
+- 億、兆換成 billion、trillion（92.8 億 是 9.28 billion），萬換成 thousand 或直接寫數字。升息一碼是 a 25 bp hike。
+- 固定用詞：曝險 stock exposure；失效線 stop；加碼線 add line；成分股 members；市寬 breadth；領先股 leaders；站上 50 日線的比例 the share above the 50-day average；殖利率 yield；高收益債利差 the high-yield spread；超跌 washed out；費半 the SOX index；最可能情境 the most likely path。
+- 情境的標題不用寫「Scenario 1」。
+- 中文之後有改，英文相應的那一段也要改。
+- 加了新的 ETF、觀察名單或主題，`check` 會提醒哪個名稱沒有英文，補在 `assets/en.js` 的 `names`（主題補在 `scripts/config.json` 的 `themeEnglish`）。
+
+## 7. 推上 GitHub
 
 ```bash
 git add data
@@ -158,6 +177,6 @@ git push origin HEAD
 - 只提交 `data`。
 - 被拒（遠端有新 commit）：`git -c rebase.autoStash=true pull --rebase origin <分支名>` 之後再推一次。再失敗就回報，不要 force push。
 
-## 7. 回報
+## 8. 回報
 
 五行以內：這週的結論和曝險有沒有變、哪幾檔持倉的處理改了、上週判斷有沒有應驗、哪些數據取不到。提醒使用者重新整理 `index.html` 就看得到。

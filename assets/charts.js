@@ -1,6 +1,6 @@
 // Charts drawn as SVG at the width they are given, redrawn when that width changes. No library.
 window.Charts = (() => {
-  const C = {}, defs = new Map(), { esc, nil } = App; let seq = 0
+  const C = {}, defs = new Map(), { esc, nil, $t } = App; let seq = 0
   const f1 = (x) => Math.round(x * 10) / 10
 
   // ---- plumbing: a placeholder first, the drawing once it is on the page
@@ -34,7 +34,7 @@ window.Charts = (() => {
     const at = []; x.forEach((d, i) => { if (i && d.slice(0, 7) !== x[i - 1].slice(0, 7)) at.push([i, +d.slice(5, 7), d.slice(0, 4)]) })
     for (const step of [1, 2, 3, 6, 12, 24, 36]) {
       const q = at.filter((a) => (step <= 12 ? (a[1] - 1) % step === 0 : a[1] === 1 && +a[2] % (step / 12) === 0)); if (q.length > 1 && q.some((a, i) => i && px(a[0]) - px(q[i - 1][0]) < wide)) continue
-      return q.map(([i, m, y]) => [i, m === 1 ? y : `${m}月`])
+      return q.map(([i, m, y]) => [i, m === 1 ? y : App.month(m)])
     }
     return []
   }
@@ -58,7 +58,7 @@ window.Charts = (() => {
     let y0 = T, svg = ''; const P = []
     for (const [i, d] of xt) svg += `<text x="${f1(px(i))}" y="${H - 5}" class="ax" text-anchor="${px(i) > W - R - 6 ? 'end' : 'middle'}">${esc(d)}</text>`
     for (const p of panels) {
-      const ph = (room * (p.share ?? 1)) / tot, all = p.s.flatMap((s) => s.v.filter((v) => !nil(v))), rf = (p.ref ?? []).map((r) => r.v); if (!all.length) { svg += `<text x="${L}" y="${y0 + ph / 2}" class="ax">沒有數據</text>`; y0 += ph + G; continue }
+      const ph = (room * (p.share ?? 1)) / tot, all = p.s.flatMap((s) => s.v.filter((v) => !nil(v))), rf = (p.ref ?? []).map((r) => r.v); if (!all.length) { svg += `<text x="${L}" y="${y0 + ph / 2}" class="ax">${$t('沒有數據')}</text>`; y0 += ph + G; continue }
       let lo = p.lo ?? Math.min(...all, ...rf), hi = p.hi ?? Math.max(...all, ...rf); if (p.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0) }
       if (lo === hi) { lo -= 1; hi += 1 } const pad = (hi - lo) * 0.06; if (p.lo === undefined) lo -= p.zero && lo === 0 ? 0 : pad; if (p.hi === undefined) hi += pad
       const top = y0, py = (v) => top + ph - ((v - lo) / (hi - lo)) * ph, tk = ticks(lo, hi, ph > 120 ? 5 : 3), d = dec(tk), fmt = p.fmt ?? ((v) => App.num(v, d))
@@ -83,8 +83,8 @@ window.Charts = (() => {
   }, label)
 
   /** Candles with averages and price levels. levels: [{p, t, k}] */
-  C.candles = ({ d, o, h, l, c, lines = [], levels = [], H = 360, label, weekly }) => C.put(H, (W, H) => {
-    const brief = levels.every((x) => x.t.length < 4), slim = W < 620 && !brief, L = 34, R = levels.length ? (brief ? 92 : slim ? 62 : 212) : 52, T = 10, B = 20, n = d.length, px = (i) => L + ((i + 0.5) * (W - L - R)) / n
+  C.candles = ({ d, o, h, l, c, lines = [], levels = [], H = 360, label, weekly, brief }) => C.put(H, (W, H) => {
+    const slim = W < 620 && !brief, L = 34, R = levels.length ? (brief ? 92 : slim ? 62 : 212) : 52, T = 10, B = 20, n = d.length, px = (i) => L + ((i + 0.5) * (W - L - R)) / n
     let lo = Math.min(...l.filter((v) => !nil(v))), hi = Math.max(...h.filter((v) => !nil(v))); const near = levels.filter((x) => x.p > lo - (hi - lo) * 0.18 && x.p < hi + (hi - lo) * 0.18)
     lo = Math.min(lo, ...near.map((x) => x.p)); hi = Math.max(hi, ...near.map((x) => x.p)); const pad = (hi - lo) * 0.03; lo -= pad; hi += pad
     const py = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), bw = Math.max(1.5, Math.min(9, ((W - L - R) / n) * 0.62)), tk = ticks(lo, hi, 6), dp = dec(tk); let svg = ''
@@ -100,7 +100,7 @@ window.Charts = (() => {
     return { svg, hover: (mx) => {
       const i = Math.max(0, Math.min(n - 1, Math.floor(((mx - L) * n) / (W - L - R)))); if (nil(c[i])) return null
       const p = i ? c[i - 1] : null, X = f1(px(i)), r = (a, b) => C.row('', a, b)
-      return { mark: `<line x1="${X}" x2="${X}" y1="${T}" y2="${H - B}" class="cross"/>`, tip: `<h6>${App.ymd(d[i])}${weekly ? ' 當週' : `（${App.weekday(d[i])}）`}</h6>${r('收', `${App.num(c[i])} ${p ? App.chg(100 * (c[i] / p - 1)) : ''}`)}${r('高', App.num(h[i]))}${r('低', App.num(l[i]))}${lines.filter((s) => !nil(s.v[i])).map((s) => C.row(s.c, s.n, App.num(s.v[i]))).join('')}` }
+      return { mark: `<line x1="${X}" x2="${X}" y1="${T}" y2="${H - B}" class="cross"/>`, tip: `<h6>${App.ymd(d[i])}${weekly ? ` ${$t('當週')}` : $t('（{0}）', App.weekday(d[i]))}</h6>${r($t('收'), `${App.num(c[i])} ${p ? App.chg(100 * (c[i] / p - 1)) : ''}`)}${r($t('高'), App.num(h[i]))}${r($t('低'), App.num(l[i]))}${lines.filter((s) => !nil(s.v[i])).map((s) => C.row(s.c, s.n, App.num(s.v[i]))).join('')}` }
     } }
   }, label)
 
@@ -111,7 +111,7 @@ window.Charts = (() => {
     let svg = Q.map(([k, x, y, w, hh, tx, ty, a]) => `<rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(hh)}" class="q ${k}"/><text x="${f1(tx)}" y="${f1(ty)}" text-anchor="${a}" class="qn ${k}">${App.zh.quad[k]}</text>`).join('')
     for (const v of ticks(100 - ex, 100 + ex, 6)) svg += `<text x="${f1(px(v))}" y="${H - B + 14}" class="ax" text-anchor="middle">${v}</text>`
     for (const v of ticks(100 - ey, 100 + ey, 6)) svg += `<text x="${L - 6}" y="${f1(py(v)) + 4}" class="ax" text-anchor="end">${v}</text>`
-    svg += `<line x1="${f1(cx)}" x2="${f1(cx)}" y1="${T}" y2="${H - B}" class="base"/><line x1="${L}" x2="${W - R}" y1="${f1(cy)}" y2="${f1(cy)}" class="base"/><text x="${W - R}" y="${H - 3}" text-anchor="end" class="ax">相對強度（右邊比大盤強）</text><text x="${L}" y="${H - 3}" class="ax">直軸：強度的變化速度</text>`
+    svg += `<line x1="${f1(cx)}" x2="${f1(cx)}" y1="${T}" y2="${H - B}" class="base"/><line x1="${L}" x2="${W - R}" y1="${f1(cy)}" y2="${f1(cy)}" class="base"/><text x="${W - R}" y="${H - 3}" text-anchor="end" class="ax">${$t('相對強度（右邊比大盤強）')}</text><text x="${L}" y="${H - 3}" class="ax">${$t('直軸：強度的變化速度')}</text>`
     const quad = ([x, y]) => (x >= 100 ? (y >= 100 ? 'lead' : 'weak') : y >= 100 ? 'imp' : 'lag'), taken = [], ends = pts.map((p) => ({ p, x: px(p.p.at(-1)[0]), y: py(p.p.at(-1)[1]), k: quad(p.p.at(-1)) })), hit = (a) => taken.some((b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3])
     for (const e of ends) taken.push([e.x - 6, e.y - 6, e.x + 6, e.y + 6])
     const trail = (e, cls) => `<path d="${e.p.p.map((v, i) => `${i ? 'L' : 'M'}${f1(px(v[0]))} ${f1(py(v[1]))}`).join('')}" class="tail ${e.k} ${cls}"/>${e.p.p.slice(0, -1).map((v) => `<circle cx="${f1(px(v[0]))}" cy="${f1(py(v[1]))}" r="2" class="td ${e.k} ${cls}"/>`).join('')}`
@@ -124,7 +124,7 @@ window.Charts = (() => {
     }
     return { svg, hover: (mx, my) => {
       let b = null, bd = 22 ** 2; for (const e of ends) { const q = (e.x - mx) ** 2 + (e.y - my) ** 2; if (q < bd) { bd = q; b = e } } if (!b) return null
-      const v = b.p.p.at(-1), u = b.p.p.at(-2); return { mark: `<svg x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" viewBox="${L} ${T} ${W - L - R} ${H - T - B}">${trail(b, 'on')}</svg><circle cx="${f1(b.x)}" cy="${f1(b.y)}" r="6.5" class="ed ${b.k} on"/>`, tip: `<h6>${esc(b.p.n)}（${esc(b.p.s)}）</h6>${C.row('', '目前', App.zh.quad[b.k])}${u ? C.row('', '上週', App.zh.quad[quad(u)]) : ''}${C.row('', '相對強度', App.num(v[0], 1))}${C.row('', '變化速度', App.num(v[1], 1))}<p>尾巴由 ${App.md(dates[dates.length - b.p.p.length])} 開始，共 ${b.p.p.length} 週</p>` }
+      const v = b.p.p.at(-1), u = b.p.p.at(-2); return { mark: `<svg x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" viewBox="${L} ${T} ${W - L - R} ${H - T - B}">${trail(b, 'on')}</svg><circle cx="${f1(b.x)}" cy="${f1(b.y)}" r="6.5" class="ed ${b.k} on"/>`, tip: `<h6>${$t('{0}（{1}）', esc(b.p.n), esc(b.p.s))}</h6>${C.row('', $t('目前'), App.zh.quad[b.k])}${u ? C.row('', $t('上週'), App.zh.quad[quad(u)]) : ''}${C.row('', $t('相對強度'), App.num(v[0], 1))}${C.row('', $t('變化速度'), App.num(v[1], 1))}<p>${$t('尾巴由 {0} 開始，共 {1} 週', App.md(dates[dates.length - b.p.p.length]), b.p.p.length)}</p>` }
     } }
   }, label)
 
@@ -135,7 +135,7 @@ window.Charts = (() => {
     return `<svg class="spark" width="${w}" height="${h}" aria-hidden="true"><path d="${path(v, px, py)}" class="ln" style="stroke:${c};stroke-width:1.5"/><circle cx="${f1(px(k))}" cy="${f1(py(v[k]))}" r="2.6" style="fill:var(--accent)"/></svg>`
   }
   /** Parts of a whole. parts: [{n, v, c, was: last week's, more: a longer note}] */
-  C.stack = (parts) => `<div class="stack">${parts.map((p) => `<div style="flex:${p.v} 0 0;background:${p.c}" data-tip="${esc(`${p.n}：${p.v}%${nil(p.was) ? '' : `，上週 ${p.was}%`}。${p.more ?? ''}`)}">${p.v >= 9 ? `${p.v}%` : ''}</div>`).join('')}</div>`
+  C.stack = (parts) => `<div class="stack">${parts.map((p) => `<div style="flex:${p.v} 0 0;background:${p.c}" data-tip="${esc($t('{0}：{1}%{2}。{3}', p.n, p.v, nil(p.was) ? '' : $t('，上週 {0}%', p.was), p.more ?? ''))}">${p.v >= 9 ? `${p.v}%` : ''}</div>`).join('')}</div>`
   C.ema = (v, n) => { const a = 2 / (n + 1); let y = null; return v.map((x) => (nil(x) ? y : (y = y === null ? x : a * x + (1 - a) * y))) }
   C.sma = (v, n) => v.map((_, i) => { if (i < n - 1) return null; let s = 0; for (let k = i - n + 1; k <= i; k++) { if (nil(v[k])) return null; s += v[k] } return s / n })
   return C

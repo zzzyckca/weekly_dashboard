@@ -37,6 +37,7 @@ export const scanPath = (w) => path.join(WEEKS, `${w}.scan.js`)
 export const reportPath = (w) => path.join(WEEKS, `${w}.report.js`)
 export const stocksPath = (w) => path.join(WEEKS, `${w}.stocks.js`)
 export const saveScan = (w, d) => write(scanPath(w), `WEEKLY.scan("${w}", ${lines(d, 2)});\n`)
+export const saveEnglish = (w, d) => write(path.join(WEEKS, `${w}.report.en.js`), `WEEKLY.english("${w}", ${JSON.stringify(d, null, 1)});\n`)
 export const saveReport = (w, d) => write(reportPath(w), `WEEKLY.report("${w}", ${JSON.stringify(d, null, 1)});\n`)
 /** The stocks behind the week's tables. A re-run that has no ETF weights keeps the ones already there. */
 export const saveStocks = (w, d) => {
@@ -68,6 +69,8 @@ export const buildIndex = () => {
       const act = r.tradingPlan?.scenarios?.find((x) => x.active)
       Object.assign(o, { label: r.label ?? r.date, note: r.changeNote ?? '', head: r.verdict?.headline ?? '', expo: r.verdict?.exposure ?? '', phases: ph.includes(null) ? null : ph, bubble: items.length ? items.reduce((a, x) => a + x.score, 0) : null, items: names.map((n) => items.find((x) => x.metric.replace(/\s/g, '') === n.replace(/\s/g, ''))?.score ?? null), active: act ? { t: act.title, p: act.prob, tone: act.tone } : null, out: r.tradingPlan?.lastWeekOutcome ? { t: r.tradingPlan.lastWeekOutcome.scenarioTitle, hit: r.tradingPlan.lastWeekOutcome.hit ? 1 : 0, note: r.tradingPlan.lastWeekOutcome.note } : null, flag: r.dataNote ? 1 : 0 })
     }
+    // the same lines in English, for the week's own page, the ribbon and the history
+    const t = r && tryLoad(path.join(WEEKS, `${w}.report.en.js`)); if (t) o.en = { note: t.changeNote ?? '', head: t['verdict.headline'] ?? '', ...(t['tradingPlan.lastWeekOutcome.note'] ? { out: t['tradingPlan.lastWeekOutcome.note'] } : {}) }
     if (s) Object.assign(o, { asof: s.asof, state: s.state, spy: s.tick?.SPY?.w ?? null, c: s.tick?.SPY?.c ?? null, ok: s.checks?.filter((x) => x.ok).length ?? null, of: s.checks?.filter((x) => x.ok !== null).length ?? null, chk: s.checks?.map((x) => x.ok ?? '-').join('') ?? '' })
     weeks.push(o)
   }

@@ -523,7 +523,7 @@ WEEKLY.report("2026-08-14", {
     "status": "neutral",
     "highlightNum": "$195-205B",
     "highlightLabel": "GOOGL 全年資本支出指引上修",
-    "analysis": "本週無新增資本支出指引更新,沿用 Alphabet 稍早財報後上修的 2026 全年 $195-205 億美元資本支出區間;台積電 CoWoS 良率達 98-99% 為供應鏈端正面訊號。"
+    "analysis": "本週無新增資本支出指引更新,沿用 Alphabet 稍早財報後上修的 2026 全年 1,950-2,050 億美元資本支出區間;台積電 CoWoS 良率達 98-99% 為供應鏈端正面訊號。"
    },
    "margin": {
     "status": "neutral",
