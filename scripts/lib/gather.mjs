@@ -1,59 +1,66 @@
 // Downloads everything one run needs. A source that is down is reported in `missing` and skipped.
-import fs from 'node:fs'
-import path from 'node:path'
 import * as X from './sources.mjs'
 import * as B from './build.mjs'
 import { SECTORS, addDays, addMonths, fridayOf, sessions } from './calc.mjs'
-import { DATA, config, loadWatch, readJson } from './store.mjs'
+import { config, loadLists, loadWatch, revenueBefore } from './store.mjs'
 
-const UNIVERSE = path.join(DATA, 'universe.json')
-const cell = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`
+// The wide list: worth 2 billion dollars or more, and 20 million or more traded on an average day of the last 63
+const WORTH = 2e9, TRADED = 2e7, DAYS = 63
+const traded = (b) => { let s = 0, n = 0; for (let i = (b?.d.length ?? 0) - 1; i >= 0 && n < DAYS; i--) if (b.v[i] === b.v[i]) { s += b.c[i] * b.v[i]; n++ } return n < DAYS ? 0 : s / DAYS }
 
-/** If the GitHub data set is gone: the stock list of the last good run, priced by Yahoo. Slower, and without market values or revenue. */
-const fromYahoo = async (say) => {
-  if (!fs.existsSync(UNIVERSE)) return null
-  const { rows } = readJson(UNIVERSE); say(`  改由 Yahoo 逐檔下載 ${rows.length} 檔，約需幾分鐘`)
-  const bars = await X.yahoo(['SPY', ...rows.map((r) => r[0]), '^VIX', '^VIX3M', 'DX-Y.NYB', 'BTC-USD'], { size: 6 })
-  if (!bars.has('SPY') || bars.size < rows.length * 0.9) return null
-  const spx = rows.filter((r) => r[3] === 'S' || r[3] === 'B'), ndx = rows.filter((r) => r[3] === 'N' || r[3] === 'B'), member = (r, i) => `${r[0]},${i},,,,`
-  return { bars, spare: true, files: { universe: ['symbol,name,sector,market_cap,avg_dollar_volume_63d', ...rows.filter((r) => r[4]).map((r) => `${r[0]},${cell(r[1])},${cell(r[2])},0,0`)].join('\n') + '\n', constituents: ['symbol,name,sector,index', ...rows.filter((r) => r[3]).map((r) => `${r[0]},${cell(r[1])},${cell(r[2])},${r[3] === 'S' ? 'SP500' : r[3] === 'N' ? 'NDX' : 'both'}`)].join('\n') + '\n', membership: ['symbol,index,date_added,date_removed,name,note', ...spx.map((r) => member(r, 'SP500')), ...ndx.map((r) => member(r, 'NDX'))].join('\n') + '\n' } }
+/** Index members over time, [[symbol, index, from, to, sector], ...]. The sources only know today's list, so who came and who left is worked out here, week by week. */
+export const follow = (rows, index, now, from) => {
+  const open = rows.filter((r) => r[1] === index && !r[3]), had = new Set(open.map((r) => r[0])), came = [...now.keys()].filter((k) => !had.has(k)), left = open.filter((r) => !now.has(r[0]))
+  if (came.length > 30 || left.length > 30) return null // no index changes this much in a few weeks: the list is broken
+  for (const r of left) r[3] = from
+  for (const r of open) if (now.get(r[0])) r[4] = now.get(r[0])
+  for (const k of came) rows.push([k, index, from, '', now.get(k)])
+  return { came, left: left.map((r) => r[0]) }
 }
 
-/** Remember the stock list and its industries for the day a source goes missing. */
-export const saveUniverse = (stock, industry) => {
-  if (stock.spare) return
-  const con = new Map(X.table(stock.files.constituents).map((r) => [r.symbol, r])), uni = new Map(X.table(stock.files.universe).map((r) => [r.symbol, r]))
-  const rows = [...new Set([...uni.keys(), ...con.keys()])].sort().map((k) => { const c = con.get(k), u = uni.get(k); return [k, (c ?? u).name, (c ?? u).sector, c ? { SP500: 'S', NDX: 'N' }[c.index] ?? 'B' : '', u ? 1 : 0, industry.get(k) ?? ''] })
-  fs.writeFileSync(UNIVERSE, `{"rows":[\n${rows.map((r) => JSON.stringify(r)).join(',\n')}\n]}\n`)
-}
+export const gather = async ({ say, week, day, putCallFrom, known }) => {
+  const cfg = config('config.json'), etfList = config('etfs.json'), names = config('industry-names.json'), watch = loadWatch().tickers, saved = loadLists(), missing = [], t0 = Date.now(), lap = () => ` ${((Date.now() - t0) / 1000).toFixed(0)} 秒`
+  // Nasdaq, State Street and the SEC only say how things stand today: right for the week that just ended, not for an older one
+  const days = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5, fresh = days(new Date().toISOString().slice(0, 10), day) < 8
 
-export const gather = async ({ say, rows = 1100, day, putCallFrom, known }) => {
-  const cfg = config('config.json'), etfList = config('etfs.json'), names = config('industry-names.json'), watch = loadWatch().tickers, missing = [], t0 = Date.now(), lap = () => ` ${((Date.now() - t0) / 1000).toFixed(0)} 秒`
-  say('1/4 美股日線（GitHub，約 108 MB）')
-  const stock = (await X.stockFiles({ ...cfg.stockData, rows, say })) ?? (missing.push('GitHub 美股日線（改用 Yahoo，少了市值貢獻和營收）'), await fromYahoo(say)); if (!stock) throw new Error('美股日線取不到：GitHub 和 Yahoo 都連不上。檢查網路後再跑一次')
-  say(`    ${stock.bars.size} 檔，到 ${stock.bars.get('SPY').d.at(-1)}${lap()}`)
+  say('1/5 股票名單（Nasdaq）、標普 500 成分股（State Street）')
+  const all = await X.listed(), ndx = fresh ? await X.nasdaq100() : null, got = fresh ? await X.holdings(SECTORS.map((s) => s[2])) : null, hold = got && days(got.d, day) < 8 ? got : null, members = saved.members.map((r) => [...r]), monday = addDays(week, -4)
+  if (!all) missing.push('Nasdaq 股票名單（沿用上次）')
+  const change = (index, now, title, source) => {
+    const c = now && follow(members, index, now, monday); if (!c) { missing.push(source); return }
+    if (c.came.length + c.left.length) say(`    ${title}：${[c.came.length && `加入 ${c.came.join('、')}`, c.left.length && `移出 ${c.left.join('、')}`].filter(Boolean).join('；')}`)
+  }
+  if (fresh) { change('SP500', hold && new Map(Object.entries(hold.w).flatMap(([etf, l]) => l.map(([k]) => [k, SECTORS.find((s) => s[2] === etf)[0]]))), '標普 500 成分股', '板塊 ETF 比重（State Street）'); change('NDX', ndx && new Map(ndx.map((k) => [k, ''])), '那斯達克 100 成分股', '那斯達克 100 成分股（沿用上次）') }
+  const inside = new Set(members.filter((r) => !r[3] || r[3] > addDays(day, -400)).map((r) => r[0])), asked = (all ?? saved.stocks).filter((r) => (r.stock && r.cap >= WORTH) || inside.has(r.s))
+  say(`    ${asked.length} 檔${lap()}`)
 
-  say('2/4 ETF、持倉、期貨（Yahoo）')
-  const fed = Array.from({ length: 14 }, (_, k) => B.zq(addMonths(day.slice(0, 7), k))), need = [...etfList.map((e) => e.y ?? e.s), ...watch.map((w) => w.y ?? w.t), ...B.INDEX, ...B.EXTRA].filter((s) => !stock.bars.has(s))
+  say('2/5 股票日線（Yahoo）')
+  const lost = [], bars = await X.yahoo(['SPY', ...asked.map((r) => r.s), ...inside], { lost })
+  if (!bars.has('SPY') || lost.length > asked.length * 0.03) throw new Error(`Yahoo 有 ${lost.length} 檔股票沒有回應。檢查網路，過一會再跑一次`)
+  if (lost.length) missing.push(`Yahoo 股票日線：${lost.length > 12 ? `${lost.length} 檔` : lost.join('、')}`)
+  for (const r of asked) r.liquid = r.stock && r.cap >= WORTH && traded(bars.get(r.s)) >= TRADED
+  const list = asked.filter((r) => r.liquid || inside.has(r.s)), keep = new Set(['SPY', ...inside, ...list.map((r) => r.s)]); for (const k of bars.keys()) if (!keep.has(k)) bars.delete(k)
+  say(`    ${bars.size} 檔，到 ${bars.get('SPY').d.at(-1)}${lap()}`)
+
+  say('3/5 ETF、持倉、期貨（Yahoo）')
+  const fed = Array.from({ length: 14 }, (_, k) => B.zq(addMonths(day.slice(0, 7), k))), need = [...etfList.map((e) => e.y ?? e.s), ...watch.map((w) => w.y ?? w.t), ...B.INDEX, ...B.EXTRA].filter((s) => !bars.has(s))
   const etf = await X.yahoo([...need, ...fed]), long = await X.yahoo(B.LONG, { range: '10y', size: 4 })
-  const lost = [...new Set(need)].filter((s) => !etf.has(s)); if (lost.length) missing.push(lost.length > 12 ? `Yahoo ${lost.length} 檔 ETF` : `Yahoo：${lost.join('、')}`); if (!fed.some((s) => etf.has(s))) missing.push('聯邦基金期貨')
+  const none = [...new Set(need)].filter((s) => !etf.has(s)); if (none.length) missing.push(none.length > 12 ? `Yahoo ${none.length} 檔 ETF` : `Yahoo：${none.join('、')}`); if (!fed.some((s) => etf.has(s))) missing.push('聯邦基金期貨')
   const gone = B.LONG.filter((s) => !long.has(s)); if (gone.length) missing.push(`Yahoo 十年日線：${gone.join('、')}`)
   say(`    ${etf.size + long.size} 檔${lap()}`)
 
-  say('3/4 利率、信用利差、Fed 資產負債表（FRED、美國財政部）')
-  const fred = await X.fred(Object.values(B.FRED), `${+day.slice(0, 4) - 10}-01-01`), year = day.slice(0, 4), nominal = await X.treasury(year), real = await X.treasury(year, true)
-  const none = Object.entries(B.FRED).filter(([, id]) => !fred.has(id)).map((e) => e[1]); if (none.length) missing.push(`FRED：${none.join('、')}`); if (!nominal) missing.push('財政部殖利率（改用 FRED，會慢一天）')
+  say('4/5 利率、信用利差、Fed 資產負債表（FRED、美國財政部）')
+  const year = day.slice(0, 4), fred = await X.fred(Object.values(B.FRED), `${+year - 10}-01-01`), nominal = await X.treasury(year), real = await X.treasury(year, true)
+  const no = Object.entries(B.FRED).filter(([, id]) => !fred.has(id)).map((e) => e[1]); if (no.length) missing.push(`FRED：${no.join('、')}`); if (!nominal) missing.push('財政部殖利率（改用 FRED，會慢一天）')
   say(`    ${fred.size} 條${lap()}`)
 
-  say('4/4 Put/Call 比率（Cboe）、行業分類、板塊 ETF 持股（State Street）')
-  const have = new Set(known?.pc?.d ?? []), pc = await X.putCall(sessions(putCallFrom, day, cfg.closed).filter((d) => !have.has(d))), industry = (await X.industries()) ?? (missing.push('行業分類（沿用上次）'), new Map((fs.existsSync(UNIVERSE) ? readJson(UNIVERSE).rows : []).map((r) => [r[0], r[5]])))
-  if (!pc.length && !have.has(day)) missing.push('Cboe Put/Call')
-  // State Street only publishes its latest file, so weights belong to the week that just ended and never to an older one
-  const days = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5, fresh = days(new Date().toISOString().slice(0, 10), day) < 8, got = fresh ? await X.holdings(SECTORS.map((s) => s[2])) : null, hold = got && days(got.d, day) < 8 ? got : null
-  if (fresh && !hold) missing.push('板塊 ETF 比重（State Street）')
+  say('5/5 Put/Call 比率（Cboe）、營收（SEC）')
+  const have = new Set(known?.pc?.d ?? []), pc = await X.putCall(sessions(putCallFrom, day, cfg.closed).filter((d) => !have.has(d))); if (!pc.length && !have.has(day)) missing.push('Cboe Put/Call')
+  const filed = fresh ? await X.revenue(day) : null, revenue = filed ?? revenueBefore(week); if (fresh && !filed) { missing.push('營收（SEC，沿用上次）'); if (!X.contact()) say('    SEC 要求留一個聯絡電郵，還沒設定。做法寫在 README 的「營收要設定一個電郵」') }
   say(`    完成${lap()}`)
+
   const yields = B.mergeYields(fred, nominal, real), hy = fred.get(B.FRED.hy), ig = fred.get(B.FRED.ig)
-  return { cfg, stock, industry, missing, pc, hold, src: { fred, yields }, scanSrc: { hy, ig, yields }, ctx: B.prepare({ stock, etf, long, config: cfg, names, industry, etfList, watch }) }
+  return { cfg, missing, pc, hold, lists: { stocks: all ? list : saved.stocks, members }, src: { fred, yields }, scanSrc: { hy, ig, yields }, ctx: B.prepare({ bars, list, members, revenue, etf, long, config: cfg, names, etfList, watch }) }
 }
 
 /** The market week a run is about: the last one whose final session has closed (New York time). */

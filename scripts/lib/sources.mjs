@@ -1,38 +1,41 @@
-// Where the numbers come from. Every source is free and needs no key.
+// Where the numbers come from: the exchanges, agencies and fund companies themselves, and Yahoo for prices. All free, no key.
 // Each function returns null (or skips the item) when the source cannot be reached, so one dead site never stops the week.
 import { execFile } from 'node:child_process'
-import { createGunzip, inflateRawSync } from 'node:zlib'
-import { Readable } from 'node:stream'
+import { inflateRawSync } from 'node:zlib'
 
-const UA = 'Mozilla/5.0'
+const UA = { 'User-Agent': 'Mozilla/5.0', Accept: '*/*' }
 const MOCK = process.env.WEEKLY_MOCK // tests point every request at a local server
 const where = (url) => (MOCK ? `${MOCK}/${url.replace(/^https?:\/\//, '')}` : url)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Some sites turn away Node's own connection but accept curl, which Windows 10+ and macOS both ship with.
-const curl = (url) => new Promise((ok) => execFile('curl', ['-sSL', '--compressed', '-m', '40', '-A', UA, '-w', '\n%{http_code}', url], { maxBuffer: 64e6, windowsHide: true, encoding: 'buffer' }, (err, out) => {
+const curl = (url, headers) => new Promise((ok) => execFile('curl', ['-sSL', '-m', '40', ...Object.entries(headers).flatMap(([k, v]) => ['-H', `${k}: ${v}`]), '-w', '\n%{http_code}', url], { maxBuffer: 64e6, windowsHide: true, encoding: 'buffer' }, (err, out) => {
   if (err || !out?.length) return ok({ status: 0 })
   const i = out.lastIndexOf(10); ok({ status: +out.toString('latin1', i + 1), body: out.subarray(0, i) })
 }))
 
-/** What is behind an address, or null. A 404 is an answer, not a failure: no retry. */
-const get = async (url, tries, read, cut) => {
-  const u = where(url)
-  for (let i = 0; i < tries; i++) {
-    if (i) await wait(700 * 2 ** i)
+const rest = new Map() // site -> when it may be asked again, after it said "too many requests"
+/** Site -> the last status it was given up on, 0 for no answer at all. Shown in the terminal, so that a failure explains itself. */
+export const refused = new Map()
+/** What is behind an address: null when nobody answers, undefined when there is no such page (404). */
+const get = async (url, tries, read, cut, more) => {
+  const u = where(url), host = new URL(url).host, headers = { ...UA, ...more }
+  let status = 0
+  for (let i = 0, busy = 0; i < tries;) {
+    const pause = (rest.get(host) ?? 0) - Date.now(); if (pause > 0) await wait(pause)
+    status = 0
     try {
-      const r = await fetch(u, { headers: { 'User-Agent': UA, Accept: '*/*' }, signal: AbortSignal.timeout(30000) })
+      const r = await fetch(u, { headers, signal: AbortSignal.timeout(30000) }); status = r.status
       if (r.ok) return await read(r)
-      if (r.status === 404) return null
     } catch { /* try the other way */ }
-    if (MOCK) continue
-    const c = await curl(u)
-    if (c.status === 200) return cut(c.body)
-    if (c.status === 404) return null
+    if (status !== 404 && !MOCK) { const c = await curl(u, headers); if (c.status === 200) return cut(c.body); status = c.status || status }
+    if (status === 404) return undefined
+    if (status === 429 && busy < 6) { rest.set(host, Math.max(rest.get(host) ?? 0, Date.now() + 10000 * ++busy)); continue } // everyone who asks this site waits
+    if (++i < tries) await wait(700 * 2 ** i)
   }
-  return null
+  refused.set(host, status); return null
 }
-export const text = (url, { tries = 3 } = {}) => get(url, tries, (r) => r.text(), (b) => b.toString('utf8'))
+export const text = (url, { tries = 3, headers } = {}) => get(url, tries, (r) => r.text(), (b) => b.toString('utf8'), headers)
 const bytes = (url, { tries = 3 } = {}) => get(url, tries, async (r) => Buffer.from(await r.arrayBuffer()), (b) => b)
 
 /** Run jobs a few at a time. */
@@ -57,70 +60,69 @@ export const csv = (t) => {
 }
 export const table = (t) => { const [head, ...rows] = csv(t); return rows.filter((r) => r.length >= head.length).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]]))) }
 
-// ---- US stocks: one 108 MB download from GitHub, read as it streams in, nothing left on disk ------------------
+// ---- Nasdaq: every stock listed in the US, with its market value and industry ------------------------------------
 
-const num = (s) => (s === '' || s === undefined ? NaN : +s)
-/** The last `rows` lines of a date,open,high,low,close,adj_close,volume file. */
-const parseBars = (buf, rows) => {
-  let i = buf.length - 1, k = 0
-  if (buf[i] === 10) i--
-  for (; i >= 0; i--) if (buf[i] === 10 && ++k === rows) break
-  const lines = buf.toString('latin1', i + 1).split('\n'), o = { d: [], o: [], h: [], l: [], c: [], a: [], v: [] }
-  for (const ln of lines) {
-    const p = ln.split(','); if (p.length < 7 || p[0][0] !== '2') continue
-    const c = num(p[4]); if (c !== c) continue
-    if (o.d.length && o.d[o.d.length - 1] >= p[0]) { if (o.d[o.d.length - 1] > p[0]) continue; for (const x of Object.values(o)) x.pop() }
-    o.d.push(p[0]); o.o.push(num(p[1])); o.h.push(num(p[2])); o.l.push(num(p[3])); o.c.push(c); o.a.push(num(p[5])); o.v.push(num(p[6]))
-  }
-  return o
+const SITE = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36', Accept: 'application/json, text/plain, */*', 'Accept-Language': 'en-US,en;q=0.9', Origin: 'https://www.nasdaq.com', Referer: 'https://www.nasdaq.com/' }
+const nasdaq = async (path) => { try { return JSON.parse(await text(`https://api.nasdaq.com/api/${path}`, { headers: SITE })).data } catch { return null } }
+const yahooName = (s) => s.trim().toUpperCase().replace(/[/.]/g, '-') // BRK/B -> BRK-B
+/** Common stock, ADRs and partnership units; not preferreds, notes, warrants, rights, units, blank-check companies or funds. */
+const isStock = (r) => {
+  const n = r.name.toLowerCase(), i = (r.industry ?? '').toLowerCase(), adr = /american deposit[ao]ry/.test(n)
+  if (!/^[A-Z]{1,5}([./][A-Z])?$/.test(r.symbol.trim())) return false
+  if (/preferred|warrant|debenture|subordinated|\b(notes?|bonds?|zones|etf|etn|fund)\b|exchange traded|\bacquisition corp/.test(n)) return false
+  if (!adr && (/\brights?\b/.test(n) || (/\bunits?\b/.test(n) && !/(common|partnership|lp|class a) units|limited partner|l\.p\.\s+units/.test(n)))) return false
+  return !/blank check|trusts except educational|mutual fund/.test(i)
 }
-
-/** Reads a .tar.gz stream; calls file(name, Buffer) for each regular file that want(name) accepts. */
-const untar = async (stream, want, file) => {
-  let buf = Buffer.alloc(0), need = null, chunks = [], have = 0
-  for await (const part of stream.pipe(createGunzip())) {
-    chunks.push(part); have += part.length
-    if (have < (need?.end ?? 512)) continue
-    buf = Buffer.concat(chunks); let p = 0
-    for (;;) {
-      if (!need) {
-        if (buf.length - p < 512) break
-        const h = buf.subarray(p, p + 512); if (!h[0]) { p += 512; continue }
-        const s = (a, b) => h.toString('latin1', a, b).replace(/\0.*$/s, ''), size = parseInt(s(124, 136).trim() || '0', 8)
-        need = { name: (s(345, 500) ? s(345, 500) + '/' : '') + s(0, 100), size, type: s(156, 157), end: 512 + Math.ceil(size / 512) * 512 }
-      }
-      if (buf.length - p < need.end) break
-      if ((need.type === '0' || need.type === '') && want(need.name)) file(need.name, buf.subarray(p + 512, p + 512 + need.size))
-      p += need.end; need = null
-    }
-    buf = buf.subarray(p); chunks = buf.length ? [buf] : []; have = buf.length
-  }
+/** [{s, name, sector, industry, cap, stock}, ...] for everything on the NYSE, Nasdaq and NYSE American, or null */
+export const listed = async () => {
+  const rows = (await nasdaq('screener/stocks?tableonly=true&download=true'))?.rows; if (!(rows?.length > 3000)) return null
+  const tidy = (x) => (x ?? '').replace(/\s+/g, ' ').trim()
+  return rows.map((r) => ({ s: yahooName(r.symbol), name: tidy(r.name), sector: tidy(r.sector), industry: tidy(r.industry), cap: Math.round(+String(r.marketCap).replace(/,/g, '')) || 0, stock: isStock(r) }))
 }
+/** Symbols in the Nasdaq 100, or null */
+export const nasdaq100 = async () => { const rows = (await nasdaq('quote/list-type/nasdaq100'))?.data?.rows; return rows?.length > 95 ? rows.map((r) => yahooName(r.symbol)) : null }
 
-/** {bars: Map, files: {universe, constituents, membership, themes, fundamentals}} or null */
-export const stockFiles = async ({ repo, branch, rows, say }) => {
-  const url = where(`https://codeload.github.com/${repo}/tar.gz/refs/heads/${branch}`)
-  for (let i = 0; i < 3; i++) {
-    if (i) { say('  下載中斷，重試'); await wait(3000) }
-    try {
-      const r = await fetch(url, { headers: { 'User-Agent': UA } }); if (!r.ok) throw new Error('HTTP ' + r.status)
-      const bars = new Map(), files = {}
-      await untar(Readable.fromWeb(r.body), (n) => /\/data\/[^/]+\.csv$/.test(n), (n, b) => {
-        const k = n.slice(n.lastIndexOf('/') + 1, -4)
-        if (k[0] === '_') files[k.slice(1)] = b.toString('utf8')
-        else if (!/\.(TW|KS|T)$/.test(k)) { const x = parseBars(b, rows); if (x.d.length) bars.set(k, x) }
-      })
-      if (bars.size > 500 && files.universe && files.constituents && files.membership) return { bars, files }
-      throw new Error('檔案不齊全')
-    } catch (e) { if (i === 2) say(`  GitHub 數據取不到：${e.message}`) }
-  }
-  return null
+// ---- SEC: revenue as the companies filed it --------------------------------------------------------------------------
+
+/** The SEC wants a contact address with every request and turns away GitHub's no-reply ones. The user picks it and sets SEC_CONTACT; without it the SEC is not asked. */
+export const contact = () => { const mail = (process.env.SEC_CONTACT ?? '').trim(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail) && !/github/i.test(mail) ? mail : null }
+// Total revenue first: for landlords, insurers and power companies the "contract" tags cover only a small part of it.
+const REVENUE = ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax', 'RevenuesNetOfInterestExpense']
+const apart = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
+/** One company, one tag. facts: [[start, end, value], ...] of quarters and full years. The latest quarter against the same one a year before. */
+export const growth = (facts, day) => {
+  const q = new Map(), years = []; for (const [a, b, v] of facts) { const n = apart(a, b); if (n >= 70 && n <= 120) q.set(b, [a, b, v]); else if (n >= 330 && n <= 400) years.push([a, b, v]) }
+  // nobody files a fourth quarter by itself: it is the year minus the other three
+  for (const [a, b, v] of years) { if (q.has(b)) continue; const p = [...q.values()].filter((x) => apart(a, x[0]) >= -7 && apart(x[1], b) >= 60).sort((x, y) => (x[1] < y[1] ? -1 : 1)); if (p.length === 3 && apart(p[2][1], b) <= 120) q.set(b, [p[2][1], b, v - p[0][2] - p[1][2] - p[2][2], 1]) }
+  const l = [...q.values()].filter((x) => x[1] <= day && x[2] > 0).sort((x, y) => (x[1] < y[1] ? 1 : -1)), now = l[0]; if (!now || apart(now[1], day) > 200) return null
+  const was = l.find((x) => Math.abs(apart(x[1], `${+now[1].slice(0, 4) - 1}${now[1].slice(4)}`)) < 20); return was ? { end: now[1], yoy: Math.round(100 * (now[2] / was[2] - 1)), q: now[1].slice(0, 7), derived: !!(now[3] || was[3]) } : null
+}
+/** Map symbol -> {yoy, q}, or null. The SEC publishes one table per tag and period with every company in it. */
+export const revenue = async (day) => {
+  const mail = contact(); if (!mail) return null
+  const ME = { 'User-Agent': `weekly_dashboard ${mail}` }; let who; try { who = Object.values(JSON.parse(await text('https://www.sec.gov/files/company_tickers.json', { headers: ME }))) } catch { return null }
+  const y = +day.slice(0, 4), now = 4 * y + Math.ceil(+day.slice(5, 7) / 3) - 1, periods = [y, y - 1, y - 2].map((n) => `CY${n}`)
+  for (let k = 0; k < 10; k++) periods.push(`CY${Math.floor((now - k) / 4)}Q${((now - k) % 4) + 1}`)
+  const facts = new Map(); let got = 0
+  // two at a time with a breath in between: the SEC allows ten requests a second
+  await pool(REVENUE.flatMap((t, i) => periods.map((p) => [t, i, p])), 2, async ([tag, i, p]) => {
+    await wait(MOCK ? 0 : 150); const t = await text(`https://data.sec.gov/api/xbrl/frames/us-gaap/${tag}/USD/${p}.json`, { headers: ME }); if (!t) return // a period that has only begun has no table yet
+    try { for (const r of JSON.parse(t).data) { const c = facts.get(r.cik) ?? facts.set(r.cik, [[], [], [], []]).get(r.cik); c[i].push([r.start, r.end, r.val]) } got++ } catch { /* not a table */ }
+  })
+  if (got < 30) return null
+  const out = new Map()
+  for (const { ticker, cik_str: c } of who) { if (!facts.has(c)) continue; let best = null; for (const f of facts.get(c)) { const g = growth(f, day); if (g && (!best || g.end > best.end)) best = g } if (best) out.set(ticker, { yoy: best.yoy, q: best.q }) }
+  return out
 }
 
 // ---- Yahoo daily bars -------------------------------------------------------------------------------
 
-const zones = new Map()
-const localDay = (sec, tz) => { let f = zones.get(tz); if (!f) zones.set(tz, (f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }))); return f.format(sec * 1000) }
+const zones = new Map(), dayAt = new Map() // every stock carries the same few hundred time stamps
+const localDay = (sec, tz) => {
+  const k = tz + sec; let d = dayAt.get(k); if (d) return d
+  let f = zones.get(tz); if (!f) zones.set(tz, (f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })))
+  dayAt.set(k, (d = f.format(sec * 1000))); return d
+}
 export const readYahoo = (t) => {
   let r; try { r = JSON.parse(t).chart.result?.[0] } catch { return null }
   if (!r?.timestamp) return null
@@ -132,10 +134,14 @@ export const readYahoo = (t) => {
   })
   return o.d.length ? o : null
 }
-/** Map symbol -> bars, for the ones Yahoo answers. */
-export const yahoo = async (symbols, { range = '2y', size = 6 } = {}) => {
-  const out = new Map(); let failed = 0
-  await pool([...new Set(symbols)], size, async (s) => { if (!out.size && failed >= size * 2) return; const t = await text(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=${range}&interval=1d&events=div%2Csplit`); const b = t && readYahoo(t); if (b) out.set(s, b); else failed++ }) // nothing at all from Yahoo: stop asking
+/** Map symbol -> bars, for the ones Yahoo answers. The ones it did not answer about are added to `lost`. */
+export const yahoo = async (symbols, { range = '2y', size = 6, lost = [] } = {}) => {
+  const out = new Map()
+  await pool([...new Set(symbols)], size, async (s) => {
+    if (!out.size && lost.length >= size * 2) return lost.push(s) // nothing at all from Yahoo: stop asking
+    const t = await text(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s)}?range=${range}&interval=1d&events=div%2Csplit`), b = t && readYahoo(t)
+    if (b) out.set(s, b); else if (t === null) lost.push(s)
+  })
   return out
 }
 
@@ -162,12 +168,6 @@ export const putCall = async (days) => (await pool(days, 5, async (d) => {
   const t = await text(`https://cdn.cboe.com/data/us/options/market_statistics/daily/${d}_daily_options`, { tries: 2 }); if (!t) return null
   try { const v = (n) => +JSON.parse(t).ratios.find((x) => x.name === n).value; return [d, v('TOTAL PUT/CALL RATIO'), v('EQUITY PUT/CALL RATIO')] } catch { return null }
 })).filter(Boolean)
-
-/** Nasdaq's industry for each symbol, or null */
-export const industries = async () => {
-  const t = await text('https://raw.githubusercontent.com/zyhe16/top-us-stock-tickers/main/data/v2/tickers.csv'); if (!t?.startsWith('symbol')) return null
-  return new Map(table(t).filter((r) => r.industry).map((r) => [r.symbol.replace(/[/.]/g, '-'), r.industry]))
-}
 
 // ---- what the sector ETFs hold: State Street's own daily files, one .xlsx each ------------------------------------
 

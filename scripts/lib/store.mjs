@@ -53,6 +53,14 @@ export const saveSeries = (d) => write(path.join(DATA, 'series.js'), `WEEKLY.ser
 export const loadSeries = () => tryLoad(path.join(DATA, 'series.js'))
 export const loadIndex = () => tryLoad(path.join(DATA, 'index.js'))
 export const loadWatch = () => readJson(path.join(DATA, 'watchlist.json'))
+/** The stock list of the last run and the index members over time: {stocks: [{s, name, sector, industry, cap, stock}], members: [[symbol, index, from, to, sector]]} */
+export const loadLists = () => ({ stocks: readJson(path.join(DATA, 'universe.json')).rows.map(([s, name, sector, industry, m]) => ({ s, name, sector, industry, cap: m * 1e6, stock: true })), members: readJson(path.join(DATA, 'members.json')).rows })
+export const saveLists = ({ stocks, members }) => {
+  const by = (a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : 1) : a[0] < b[0] ? -1 : 1), file = (name, rows) => write(path.join(DATA, name), `{"rows":[\n${rows.sort(by).map((r) => JSON.stringify(r)).join(',\n')}\n]}\n`)
+  file('universe.json', stocks.map((r) => [r.s, r.name, r.sector, r.industry, Math.round(r.cap / 1e6)])); file('members.json', members)
+}
+/** Revenue growth as an earlier scan had it (this week's own if there is one), symbol -> {yoy, q}, for when the SEC cannot be asked. */
+export const revenueBefore = (week) => { const w = weekList().filter((x) => x <= week && fs.existsSync(scanPath(x))).at(-1), out = new Map(); for (const r of (w && tryLoad(scanPath(w))?.stocks) || []) if (r.rev !== null) out.set(r.s, { yoy: r.rev, q: r.q }); return out }
 export const weekList = () => (fs.existsSync(WEEKS) ? [...new Set(fs.readdirSync(WEEKS).map((f) => /^(\d{4}-\d\d-\d\d)\.(scan|report)\.js$/.exec(f)?.[1]).filter(Boolean))].sort() : [])
 
 /** Chinese industry and theme names -> English, for the page to show side by side. Nasdaq's own wording, minus prefixes and asides. */
@@ -85,4 +93,8 @@ export const mergeWeekly = (old, fridays, v) => {
   const all = [...new Set([...(old?.w ?? []), ...fridays])].sort(), out = {}, at = new Map(fridays.map((d, i) => [d, i])), was = new Map((old?.w ?? []).map((d, i) => [d, i]))
   for (const k of new Set([...Object.keys(old?.v ?? {}), ...Object.keys(v)])) out[k] = all.map((d) => { const a = at.has(d) ? v[k]?.[at.get(d)] ?? null : null; return a ?? (was.has(d) ? old.v[k]?.[was.get(d)] ?? null : null) })
   return { w: all, v: out }
+}
+/** The last days over the stored daily values, three years in all. */
+export const mergeDaily = (old, v) => {
+  const n = old ? old.d.filter((d) => d < v.d[0]).length : 0, out = {}; for (const k of Object.keys(v)) out[k] = [...(old?.[k] ?? []).slice(0, n), ...v[k]].slice(-756); return out
 }

@@ -34,6 +34,24 @@ node scripts/weekly.mjs scan
 
 This only needs Node 18 or later, with no `npm install`. Charts and tables are updated; only the written analysis stays empty.
 
+### Revenue needs a contact address
+
+Do this once on each computer. The SEC asks every program for a contact email, and refuses GitHub's no-reply addresses. Pick one of yours and set it.
+
+Windows:
+
+```
+setx SEC_CONTACT "you@example.com"
+```
+
+Mac:
+
+```
+echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
+```
+
+Then open a new terminal window. The address stays on that computer, is not written into the repo, and is only sent to the SEC. Without it everything else still works, and revenue growth is carried over from the week before.
+
 ### Change holdings or the watch list
 
 Edit `data/watchlist.json`. Names with `holding: true` get advice in the report; the others are only tracked. The next scan picks them up.
@@ -51,6 +69,8 @@ Edit `data/watchlist.json`. Names with `holding: true` get advice in the report;
 | `data/series.js` | Ten years of weekly and three years of daily history | `scan` |
 | `data/index.js` | One line per week | `scan` and `check` |
 | `data/names.js` | Company names by symbol | `scan` |
+| `data/universe.json` | The stock list of the last scan, used when Nasdaq cannot be reached | `scan` |
+| `data/members.json` | Who joined and left the S&P 500 and the Nasdaq 100, and when. Keep it: the sources only publish today's list | `scan` |
 | `data/watchlist.json` | Holdings and watch list | You |
 | `scripts/config.json` | Theme lists, Fed meeting dates, unscheduled market closures | You; add the new meeting dates once a year |
 | `.agents/skills/weekly-update/skill.md` | The steps and writing style of `/weekly-update` | Edit it to change how reports are written |
@@ -61,6 +81,7 @@ Edit `data/watchlist.json`. Names with `holding: true` get advice in the report;
 | --- | --- |
 | `node scripts/weekly.mjs scan` | Downloads the data and calculates the week that just closed |
 | `node scripts/weekly.mjs scan --week=2026-12-25` | Calculates one week again |
+| `node scripts/weekly.mjs scan --dry` | A trial run: downloads and calculates, writes nothing, and says which sources answered |
 | `node scripts/weekly.mjs brief` | Prints the key numbers again |
 | `node scripts/weekly.mjs new` | Starts an empty analysis file |
 | `node scripts/weekly.mjs english` | Starts the English file, with the Chinese text in each place |
@@ -72,13 +93,23 @@ The program's messages are in Chinese.
 
 - **"美股日線只到…" (daily prices only go up to…)**: the source is not updated yet, usually about two hours after the close. Run it again later.
 - **"美股日線缺…這一天" (daily prices are missing a day)**: if the market was closed unexpectedly, add the date to `closed` in `scripts/config.json`. If not, wait for the source to fill it in.
-- **"這次取不到…" (could not get… this time)**: a free source is down. The other numbers are updated as usual, and running `scan` again later fills the gap.
+- **"這次取不到…" (could not get… this time)**: a source is down. The other numbers are updated as usual, and running `scan` again later fills the gap.
 - **The page says it cannot read the analysis file**: usually a missing comma or quote. `check` shows the line.
-- **The GitHub price source stops**: the program switches to Yahoo and downloads stocks one by one. It takes a few minutes, and the sector contribution and revenue columns are missing.
+- **"Yahoo 有 N 檔股票沒有回應" (Yahoo did not answer for N stocks)**: Yahoo is down or busy. Nothing was written; run it again later. If Yahoo only asks to slow down, the program waits and goes on by itself.
+- **"沿用上次" (the last one is used)**: Nasdaq or the SEC did not answer, so the stock list or the revenue growth is last week's. Everything else is new.
 
 ### Data sources
 
-US daily prices: GitHub [jiaren19/market-data](https://github.com/jiaren19/market-data) (from Yahoo). ETFs and futures: Yahoo Finance. Sector ETF holdings and weights: State Street. Yields and credit spreads: US Treasury and FRED. Put/call: Cboe. Industry groups: Nasdaq. All free, with no account or key.
+Every number is downloaded straight from the source. All free, with no account or key.
+
+| Source | What |
+| --- | --- |
+| Yahoo Finance | Daily prices of about 1,800 stocks, the ETFs and futures |
+| Nasdaq | Stock list, market values, industries, Nasdaq 100 members |
+| State Street | S&P 500 members, sector ETF holdings and weights |
+| SEC | Revenue as the companies filed it |
+| US Treasury, FRED | Yields, credit spreads, Fed balance sheet |
+| Cboe | Put/call ratios |
 
 Historical statistics and personal research notes, not investment advice.
 
@@ -116,6 +147,24 @@ node scripts/weekly.mjs scan
 
 只需要 Node 18 或以上，不用 `npm install`。圖表和表格都會更新，只有文字分析的部分會是空的。
 
+### 營收要設定一個電郵
+
+每部電腦做一次。SEC 要求每個程式留一個聯絡電郵，而且不接受 GitHub 的 noreply 電郵。自己選一個來設定。
+
+Windows：
+
+```
+setx SEC_CONTACT "you@example.com"
+```
+
+Mac：
+
+```
+echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
+```
+
+然後開一個新的終端機視窗。電郵只留在那部電腦，不會寫進 repo，也只會傳給 SEC。沒有設定的話，其他數字照常更新，營收增長沿用上次。
+
 ### 改持倉或觀察名單
 
 改 `data/watchlist.json`。`holding: true` 的，週報會寫處理方式；其餘只看表現。下一次掃描就會有數字。
@@ -133,6 +182,8 @@ node scripts/weekly.mjs scan
 | `data/series.js` | 十年每週、三年每日的長線數據 | `scan` |
 | `data/index.js` | 每週一行的目錄 | `scan` 和 `check` |
 | `data/names.js` | 股票代號對公司名 | `scan` |
+| `data/universe.json` | 上次掃描的股票名單，Nasdaq 連不上時沿用 | `scan` |
+| `data/members.json` | 標普 500 和那斯達克 100 成分股的加入和移出日期。不要刪：來源只公布今天的名單 | `scan` |
 | `data/watchlist.json` | 持倉和觀察名單 | 你 |
 | `scripts/config.json` | 主題股名單、Fed 會議日期、臨時休市 | 你，每年年底補一次會議日期 |
 | `.agents/skills/weekly-update/skill.md` | `/weekly-update` 的步驟和寫法 | 想改週報風格就改這裡 |
@@ -143,6 +194,7 @@ node scripts/weekly.mjs scan
 | --- | --- |
 | `node scripts/weekly.mjs scan` | 下載數據，算出剛收市的一週 |
 | `node scripts/weekly.mjs scan --week=2026-12-25` | 重算某一週 |
+| `node scripts/weekly.mjs scan --dry` | 試跑：下載和計算，不寫入檔案，並說明哪些來源取得到 |
 | `node scripts/weekly.mjs brief` | 再印一次重點 |
 | `node scripts/weekly.mjs new` | 開一份空白的文字檔 |
 | `node scripts/weekly.mjs english` | 開英文檔，每一段先放中文 |
@@ -152,12 +204,22 @@ node scripts/weekly.mjs scan
 
 - **「美股日線只到…」**：資料源還沒更新，通常收市後兩小時左右才有。晚一點再跑。
 - **「美股日線缺…這一天」**：如果當天臨時休市，把日期加進 `scripts/config.json` 的 `closed`；不是休市就等資料源補上。
-- **「這次取不到…」**：某個免費來源暫時連不上。其他數字照常更新，之後重跑 `scan` 會補回。
+- **「這次取不到…」**：某個來源暫時連不上。其他數字照常更新，之後重跑 `scan` 會補回。
 - **頁面說讀不到文字檔**：多數是 JSON 少了逗號或引號。執行 `check` 會指出哪一行。
-- **GitHub 的美股日線停了**：程式會自動改用 Yahoo 逐檔下載，需要幾分鐘，會少了市值貢獻和營收兩欄。
+- **「Yahoo 有 N 檔股票沒有回應」**：Yahoo 停了或太忙。沒有寫入任何檔案，晚一點再跑。如果 Yahoo 只是要求慢一點，程式會自己等，再繼續。
+- **「沿用上次」**：Nasdaq 或 SEC 沒有回應，股票名單或營收增長用上一次的。其他數字都是新的。
 
 ### 數據來源
 
-美股日線：GitHub [jiaren19/market-data](https://github.com/jiaren19/market-data)（來自 Yahoo）。ETF 和期貨：Yahoo Finance。板塊 ETF 的持股和比重：State Street。利率與信用利差：美國財政部、FRED。Put/Call：Cboe。行業分類：Nasdaq。全部免費，不用帳號或金鑰。
+每個數字都直接向來源下載。全部免費，不用帳號或金鑰。
+
+| 來源 | 內容 |
+| --- | --- |
+| Yahoo Finance | 約 1,800 檔美股、ETF 和期貨的日線 |
+| Nasdaq | 股票名單、市值、行業、那斯達克 100 成分股 |
+| State Street | 標普 500 成分股、板塊 ETF 的持股和比重 |
+| 美國證監會（SEC） | 公司申報的營收 |
+| 美國財政部、FRED | 殖利率、信用利差、Fed 資產負債表 |
+| Cboe | Put/Call 比率 |
 
 歷史統計和個人研究筆記，不是投資建議。

@@ -5,7 +5,7 @@ description: 每週更新美股週報。程式算數字（市寬、輪動、領�
 
 你是謹慎的市場研究員和風險顧問。使用者持有美股大型股和 ETF，每週末看一次這份週報，用來決定下週怎麼做。
 
-分工很簡單：**數字由程式算，判斷由你寫。** 頁面會自動畫圖，你只需要寫兩個檔案：`data/weeks/<週五日期>.report.js`（中文），和它的英文版 `<週五日期>.report.en.js`。不要改 `index.html`、`assets/`、`scripts/`，也不要手改 `*.scan.js`、`*.stocks.js`、`series.js`、`names.js`、`index.js`。
+分工很簡單：**數字由程式算，判斷由你寫。** 頁面會自動畫圖，你只需要寫兩個檔案：`data/weeks/<週五日期>.report.js`（中文），和它的英文版 `<週五日期>.report.en.js`。不要改 `index.html`、`assets/`、`scripts/`，也不要手改 `*.scan.js`、`*.stocks.js`、`series.js`、`names.js`、`index.js`、`universe.json`、`members.json`。
 
 指令要在 Windows（PowerShell、cmd）和 Mac 都能跑，所以不要用 `$(...)`。
 
@@ -28,9 +28,11 @@ git merge --ff-only origin/<分支名>
 node scripts/weekly.mjs scan
 ```
 
-約需半分鐘到幾分鐘。它會自己判斷是哪一週，下載數據，寫好檔案，再把所有重點印出來。**印出來的這一份就是你的數字來源**，之後要再看就跑 `node scripts/weekly.mjs brief`。
+約需一分鐘。它會自己判斷是哪一週，下載數據，寫好檔案，再把所有重點印出來。**印出來的這一份就是你的數字來源**，之後要再看就跑 `node scripts/weekly.mjs brief`。
 
 - 最後一段是上週寫下的停損、加碼和觸發條件，有沒有成立，程式已經核對好。
+- 印出「標普 500 成分股：加入…；移出…」：指數換了成分股，在週報裡提一句。
+- 印出「SEC 要求留一個聯絡電郵」：提醒使用者照 README 設定 `SEC_CONTACT`。不要替他選電郵，也不要寫進任何檔案。
 - 印出「注意，這次取不到」：照樣繼續，但在相關段落說明缺了什麼，不要用猜的補上。
 - 印出「停止」：照它說的處理。多數是資料還沒更新，或臨時休市要加進 `scripts/config.json` 的 `closed`。
 

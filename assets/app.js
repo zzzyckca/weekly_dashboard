@@ -36,7 +36,7 @@
     $('#tabs').innerHTML = TABS().map(([k, t]) => `<a href="#${x.w}/${k}"${k === x.tab ? ' aria-current="page"' : ''}>${t}</a>`).join(''); const on = $('#tabs [aria-current]'), bar = $('#tabs'); if (on) bar.scrollLeft = on.offsetLeft - bar.clientWidth / 2 + on.clientWidth / 2
   }
   const warn = (x) => {
-    const m = []; if (App.lang === 'en' && x.R && x.R === x.now.report) m.push('The written commentary for this week is only available in Chinese. Numbers, tables and charts are in English.'); if (x.R?.dataNote) m.push(App.txt(x.R.dataNote)); if (x.S?.missing?.length) m.push($t('這次掃描取不到：{0}。相關的圖會是空的。', esc(x.S.missing.map(App.source).join($t('；')))))
+    const m = []; if (App.lang === 'en' && x.R && x.R === x.now.report) m.push('The written commentary for this week is only available in Chinese. Numbers, tables and charts are in English.'); if (x.R?.dataNote) m.push(App.txt(x.R.dataNote)); if (x.S?.missing?.length) { const l = esc(x.S.missing.map(App.source).join($t('；'))); m.push(x.S.missing.every((q) => /沿用|改用/.test(q)) ? $t('這次掃描取不到：{0}。', l) : $t('這次掃描取不到：{0}。相關的圖會是空的。', l)) }
     if (x.e.report && !x.R) m.push($t('data/weeks/{0}.report.js 讀不到，多數是格式有錯。執行 node scripts/weekly.mjs check 會指出哪一行。', x.w))
     const last = W.toc.weeks.at(-1); if (x.w === last.w && Date.now() - Date.parse(x.w + 'T21:00:00Z') > 9 * 864e5) m.push($t('最新一週是 {0}，已經超過一週沒有更新。在 Claude Code 執行 /weekly-update 就會更新。', ymd(x.w)))
     return m.map((t) => `<p class="alert">${t}</p>`).join('')
