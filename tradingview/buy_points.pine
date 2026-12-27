@@ -1,26 +1,33 @@
 //@version=6
 // Buy points: part of US Stocks Weekly, https://github.com/zzzyckca/weekly_dashboard
 //
-// Watches up to 40 stocks and sends one alert shortly before the close with those that are at a buy point. It places no orders.
-// 1. On the page, "Next week": press "Copy for TradingView".
-// 2. On TradingView, open SPY on a 5-minute chart, paste this script into the Pine Editor and add it to the chart.
-// 3. In its settings, paste the symbols.
-// 4. Create an alert with the condition "Buy points" and "Any alert() function call".
-// An alert keeps the symbols it was made with. After pasting new ones, delete it and create it again.
-// Without symbols it watches the stock of the chart. On a daily chart it marks every buy point of that stock.
+// Tells you shortly before the close which stocks are at a buy point. It places no orders.
+//
+// One alert for a whole watchlist (TradingView Premium or above). It follows the list, so it is made only once:
+// 1. Open any US stock on a 5-minute chart and add this script. Leave its symbols empty.
+// 2. Open the watchlist "Weekly buy points". In its menu: "Add alert on the list", condition "Buy points", then "Any alert() function call".
+// The weekly update puts the new symbols into that watchlist.
+//
+// Or one alert for up to 40 stocks: paste the symbols of the page ("Next week", "Copy for TradingView") into the settings and create the alert on that chart.
+// This one keeps the symbols it was made with. After pasting new ones, delete it and create it again.
+//
+// On a daily chart it marks every buy point of the stock on the chart.
 //
 // The rules are those of the page. A plan is made at the close: buy at the highest of the 10, 20 and 50-day averages when they are close together, or else at the nearest one below the price.
 // The next day is a buy point when the price dips to that average and is back above it, in the upper half of the day, with the day's low close enough to be the stop.
 // Worked out by rule. Not investment advice.
 //
-// 買點提醒：最多看 40 檔，收市前把出現買點的一次通知你。不會下單。
-// 1. 網頁的「下週計劃」，按「複製給 TradingView」。
-// 2. TradingView 開 SPY 的 5 分鐘圖，把這個檔貼到 Pine Editor，加到圖上。
-// 3. 在它的設定貼上代號。
-// 4. 建立警報：條件選「Buy points」，再選「任何 alert() 函數呼叫」。
-// 警報會記住建立時的代號。貼了新的代號，要刪掉警報再建一次。
-// 沒有貼代號，就看圖上那一檔。在日線圖上，會標出那一檔每一次的買點。
-// 照規則算出來的，不是投資建議。
+// 買點提醒：收市前告訴你哪些股票出現買點。不會下單。
+//
+// 整份觀察清單只用一個警報（要 TradingView Premium 或以上）。它會跟著清單走，所以只需要建立一次：
+// 1. 開任何一檔美股的 5 分鐘圖，加上這個指標，代號留空。
+// 2. 打開觀察清單「Weekly buy points」，在它的選單按 Add alert on the list，條件選 Buy points，再選 Any alert() function call。
+// 每週更新會把新的代號放進那份清單。
+//
+// 或者用一個警報看最多 40 檔：把網頁「下週計劃」的「複製給 TradingView」貼到設定，在那張圖上建立警報。
+// 這種警報會記住建立時的代號。貼了新的，要刪掉警報再建一次。
+//
+// 在日線圖上，會標出圖上那一檔每一次的買點。照規則算出來的，不是投資建議。
 indicator("Buy points", overlay = true, max_labels_count = 500)
 
 string typed = input.text_area("", "Symbols 代號")
@@ -124,6 +131,7 @@ if barstate.islastconfirmedhistory or barstate.islast
         array.set(looks, i, seen)
 
 // the alerts: at the close of a bar, never within one
+bool due = false // the first symbol is being reported now
 if barstate.isrealtime and barstate.isconfirmed
     string found = ""
     string near = ""
@@ -134,6 +142,7 @@ if barstate.isrealtime and barstate.isconfirmed
             if d.met and left <= lead and left > -240 and array.get(told, i) != d.began
                 array.set(told, i, d.began)
                 minutes := left
+                due := due or i == 0
                 found := found + "\n" + short(array.get(symbols, i)) + " " + words(d)
             else if early and d.bottom <= d.entry and left > lead and array.get(dipped, i) != d.began
                 array.set(dipped, i, d.began)
@@ -143,6 +152,17 @@ if barstate.isrealtime and barstate.isconfirmed
         alert((zh ? "出現買點" : "Buy points") + when + found, alert.freq_once_per_bar_close)
     if near != ""
         alert((zh ? "跌到均線，等它站回去" : "Down at the average, wait for it to turn") + near, alert.freq_once_per_bar_close)
+
+// the same as a condition with fixed words, and the numbers of the first symbol, which is the chart's own when none are typed
+Look main = array.get(looks, 0)
+bool known = not na(main)
+bool ready = known ? main.met : false
+plot(ready ? 1 : 0, "Buy point", display = display.data_window)
+plot(not known ? na : ready ? main.last : main.entry, "Entry", display = display.data_window)
+plot(not known ? na : ready ? main.bottom : main.stop, "SL", display = display.data_window)
+plot(ready ? target(main.last, main.bottom, 3) : na, "TP1", display = display.data_window)
+plot(ready ? target(main.last, main.bottom, 5) : na, "TP2", display = display.data_window)
+alertcondition(due, "Buy point 出現買點", 'Buy point {{ticker}} {{close}}  SL {{plot("SL")}}  TP {{plot("TP1")}} / {{plot("TP2")}}')
 
 // the list, buy points first
 var table board = table.new(position.top_right, 5, 42, border_width = 1)

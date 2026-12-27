@@ -21,7 +21,7 @@ export const SECTORS = [
 const GICS = new Set(SECTORS.map((s) => s[0]))
 // Stocks outside the S&P 500 only carry Nasdaq's sector names.
 /** Exchanges as TradingView names them, by the short names in Yahoo's answers. */
-const VENUE = { NMS: 'NASDAQ', NGM: 'NASDAQ', NCM: 'NASDAQ', NYQ: 'NYSE', ASE: 'AMEX', PCX: 'AMEX' }
+const VENUE = { NMS: 'NASDAQ', NGM: 'NASDAQ', NCM: 'NASDAQ', NYQ: 'NYSE', ASE: 'AMEX', PCX: 'AMEX', BTS: 'CBOE' }
 const NASDAQ_TO_GICS = { Technology: 'Information Technology', Finance: 'Financials', Telecommunications: 'Communication Services', 'Basic Materials': 'Materials' }
 export const sectorName = (g) => SECTORS.find((s) => s[0] === g)?.[3] ?? g ?? ''
 

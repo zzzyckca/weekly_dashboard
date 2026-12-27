@@ -1,5 +1,12 @@
 # 更新紀錄
 
+## 2026-12-26 TradingView 清單每週自動換
+
+- `/weekly-update` 多了一步：把領先股裡可以等買點的，放進 TradingView 的觀察清單「Weekly buy points」。清單上的警報會跟著變，不用每週刪掉再建。做法在 README。
+- 新指令 `node scripts/weekly.mjs tv`：印出那份清單，分成均線密集、回到均線、剛出現買點三組，和下週計劃頁的表一樣。
+- `tradingview/buy_points.pine` 在 TradingView 上編譯過，並和頁面比對過 40 檔：買點全部一樣，買入和 SL 有 2 檔差一仙。指標可以直接看圖上那一檔，不用貼代號。
+- 在 Cboe 上市的股票，複製給 TradingView 時也會帶上交易所。
+
 ## 2026-12-26 觀察名單和 TradingView 提醒
 
 - 持倉和觀察合成一張「觀察」，SPXY 拿走，共 20 檔。每一檔都有加碼、持有、減碼或觀望，連同失效線、加碼線和文字分析，之後每週的報告都會寫。之前只看價格的 6 檔（SOXX、AAPL、AMZN、GOOGL、META、XLU）由 12/25 這一週開始有。

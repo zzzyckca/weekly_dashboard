@@ -44,7 +44,7 @@ The button at the top right switches between light and dark.
 /weekly-update
 ```
 
-It fetches what GitHub did during the week, downloads everything once more, writes the week's analysis in Chinese and English, checks it, and pushes to GitHub.
+It fetches what GitHub did during the week, downloads everything once more, writes the week's analysis in Chinese and English, checks it, and pushes to GitHub. With TradingView connected to Claude, it also changes the watchlist behind the [alert](#alerts-on-tradingview).
 
 Without Claude you can still update the numbers:
 
@@ -88,14 +88,19 @@ Edit `data/watchlist.json`: one line for each symbol, with a name. The next scan
 
 ### Alerts on TradingView
 
-[`tradingview/buy_points.pine`](tradingview/buy_points.pine) watches up to 40 stocks by the rules of the page. Ten minutes before the close it sends one alert with those that are at a buy point, each with its entry, SL, TP1 and TP2. It places no orders.
+[`tradingview/buy_points.pine`](tradingview/buy_points.pine) tells you ten minutes before the close which stocks are at a buy point by the rules of the page, each with its entry, SL, TP1 and TP2. It places no orders.
 
-1. On the next-week page, press **Copy for TradingView**.
-2. On TradingView, open SPY on a 5-minute chart. Paste the whole script into the Pine Editor, save it and add it to the chart.
-3. Paste the symbols into the settings of the indicator.
-4. Create an alert: condition **Buy points**, then **Any alert() function call**.
+**One alert for the whole list.** With TradingView Premium or above, an alert on a watchlist follows the list when its symbols change, so you create it only once:
 
-An alert keeps the symbols it was made with, so after pasting a new list, delete it and create it again. It goes by the prices of that minute, so now and then it differs from the page, which uses the close. On a daily chart the script marks every buy point of the stock on the chart.
+1. Save the script in the Pine Editor as **Buy points** and make a watchlist named **Weekly buy points**. With TradingView connected to Claude, Claude can do both for you.
+2. Open any US stock on a 5-minute chart and add **Buy points**. Leave its symbols empty.
+3. Open the watchlist. In its menu, choose **Add alert on the list**, then the condition **Buy points** and **Any alert() function call**.
+
+After that, `/weekly-update` puts the new symbols into the list each week. Claude Code has TradingView when you are logged in with the claude.ai account you connected it to. In between, ask Claude to update the TradingView list; `node scripts/weekly.mjs tv` prints the symbols.
+
+**One alert for up to 40 stocks**, on any plan: press **Copy for TradingView** on the next-week page, paste the symbols into the settings of the indicator on a 5-minute chart of SPY, and create an alert with the same condition. This one keeps the symbols it was made with, so after pasting new ones, delete it and create it again.
+
+The alert goes by the prices of that minute, so now and then it differs from the page, which uses the close. On a daily chart the script marks every buy point of the stock on the chart.
 
 ### Files
 
@@ -206,7 +211,7 @@ GitHub 或其他電腦更新了，就先 `git pull`，再重新整理頁面。
 /weekly-update
 ```
 
-它會先拉回 GitHub 平日更新的部分，完整下載一次，再寫這一週的分析（中文和英文），檢查後推上 GitHub。
+它會先拉回 GitHub 平日更新的部分，完整下載一次，再寫這一週的分析（中文和英文），檢查後推上 GitHub。Claude 接上 TradingView 的話，也會換好[警報](#tradingview-提醒)用的觀察清單。
 
 不用 Claude，也可以只更新數字：
 
@@ -250,14 +255,19 @@ echo 'export SEC_CONTACT="you@example.com"' >> ~/.zshrc
 
 ### TradingView 提醒
 
-[`tradingview/buy_points.pine`](tradingview/buy_points.pine) 用頁面同一套規則看最多 40 檔。收市前十分鐘，把出現買點的一次通知你，連同買入、SL、TP1、TP2。不會下單。
+[`tradingview/buy_points.pine`](tradingview/buy_points.pine) 用頁面同一套規則，收市前十分鐘通知你哪幾檔出現買點，連同買入、SL、TP1、TP2。不會下單。
 
-1. 在下週計劃頁按「複製給 TradingView」。
-2. TradingView 開 SPY 的 5 分鐘圖，把整個檔貼到 Pine Editor，儲存，加到圖上。
-3. 在指標的設定貼上代號。
-4. 建立警報：條件選 **Buy points**，再選「任何 alert() 函數呼叫」。
+**整份清單用一個警報。** TradingView Premium 或以上，可以在觀察清單上建立警報。清單的代號換了，警報會跟著變，所以只需要建立一次：
 
-警報會記住建立時的代號，所以貼了新的名單，要刪掉警報再建一次。它用那一分鐘的價，頁面用收市價，偶爾會不同。在日線圖上，它會標出圖上那一檔每一次的買點。
+1. 在 Pine Editor 把指標存成 **Buy points**，再建立一份觀察清單，名稱是 **Weekly buy points**。Claude 接上 TradingView 的話，兩樣都可以叫它做。
+2. 開任何一檔美股的 5 分鐘圖，加上 **Buy points**，代號留空。
+3. 打開那份觀察清單，在選單按 **Add alert on the list**，條件選 **Buy points**，再選 **Any alert() function call**。
+
+之後每週的 `/weekly-update` 會把新的代號放進清單。Claude Code 要登入你接上 TradingView 的那個 claude.ai 帳戶。平日想換，叫 Claude 更新 TradingView 清單就可以；`node scripts/weekly.mjs tv` 會印出代號。
+
+**用一個警報看最多 40 檔**，任何方案都可以：在下週計劃頁按「複製給 TradingView」，在 SPY 的 5 分鐘圖上，把代號貼到指標的設定，再用同樣的條件建立警報。這種警報會記住建立時的代號，所以貼了新的，要刪掉警報再建一次。
+
+警報用那一分鐘的價，頁面用收市價，偶爾會不同。在日線圖上，指標會標出圖上那一檔每一次的買點。
 
 ### 檔案
 

@@ -5,6 +5,7 @@
 //   node scripts/weekly.mjs scan --week=2026-12-25  重算某一週（用週五的日期）
 //   node scripts/weekly.mjs scan --dry              試一次下載和計算，不寫入任何檔案
 //   node scripts/weekly.mjs brief                   再印一次重點，不下載
+//   node scripts/weekly.mjs tv                      印出 TradingView 觀察清單的代號：領先股裡可以等買點的
 //   node scripts/weekly.mjs new                     開一份空白的文字檔，會沿用的欄位先填好
 //   node scripts/weekly.mjs english                 開英文檔，每一段先放中文，等著改寫
 //   node scripts/weekly.mjs check                   檢查最新一週的文字檔（中文和英文），並更新 data/index.js
@@ -14,7 +15,7 @@ import * as D from './lib/store.mjs'
 import { addDays, fridayOf, sessions } from './lib/calc.mjs'
 import { gather, latest } from './lib/gather.mjs'
 import { hourly, patience, refused } from './lib/sources.mjs'
-import { brief } from './lib/brief.mjs'
+import { brief, waiting } from './lib/brief.mjs'
 import { checkReport } from './lib/check.mjs'
 import { draft } from './lib/draft.mjs'
 import { englishHints, startEnglish } from './lib/english.mjs'
@@ -67,6 +68,11 @@ const scan = async () => {
 try {
   if (cmd === 'scan') await scan()
   else if (cmd === 'brief') say(brief(opt.week ? fridayOf(opt.week) : scanned()))
+  else if (cmd === 'tv') {
+    const w = opt.week ? fridayOf(opt.week) : scanned(), s = D.tryLoad(D.scanPath(w)), l = waiting(s), all = l.flatMap((q) => q.l), odd = all.filter((k) => !k.includes(':'))
+    say(`${s.asof} 收市：${l.map((q) => `${q.name} ${q.l.length} 檔`).join('、')}，共 ${all.length} 檔`); if (odd.length) say(`不知道在哪個交易所，已略過：${odd.join('、')}`)
+    say(JSON.stringify(l.flatMap((q) => [`###${q.name}`, ...q.l.filter((k) => k.includes(':'))])))
+  }
   else if (cmd === 'new') { const w = opt.week ? fridayOf(opt.week) : over(); draft(w, opt.force); say(`已開好 data/weeks/${w}.report.js，填好後執行 node scripts/weekly.mjs check`) }
   else if (cmd === 'english') { const w = opt.week ? fridayOf(opt.week) : over(), n = startEnglish(w); say(n ? `已開好 data/weeks/${w}.report.en.js，有 ${n} 段還是中文。逐段改寫成英文，再執行 node scripts/weekly.mjs check` : `data/weeks/${w}.report.en.js 每一段都有英文`) }
   else if (cmd === 'check') {
@@ -75,5 +81,5 @@ try {
     for (const x of warnings) say(`提醒：${x}`); for (const x of errors) say(`要改：${x}`)
     if (errors.length) stop(`${w} 的文字檔有 ${errors.length} 處要改，改好再跑一次`)
     D.buildIndex(); say(`${w} 沒問題，data/index.js 已更新${warnings.length ? `（${warnings.length} 個提醒可看可不看）` : ''}`)
-  } else say('用法：\n  node scripts/weekly.mjs scan    下載數據並算出這一週（加 --dry 只試跑，不寫入；平日加 --daily）\n  node scripts/weekly.mjs brief   再印一次重點\n  node scripts/weekly.mjs new     開一份空白的文字檔\n  node scripts/weekly.mjs english 開英文檔\n  node scripts/weekly.mjs check   檢查文字檔並更新目錄')
+  } else say('用法：\n  node scripts/weekly.mjs scan    下載數據並算出這一週（加 --dry 只試跑，不寫入；平日加 --daily）\n  node scripts/weekly.mjs brief   再印一次重點\n  node scripts/weekly.mjs tv      印出 TradingView 觀察清單的代號\n  node scripts/weekly.mjs new     開一份空白的文字檔\n  node scripts/weekly.mjs english 開英文檔\n  node scripts/weekly.mjs check   檢查文字檔並更新目錄')
 } catch (e) { stop(e.message) }

@@ -8,6 +8,12 @@ const Q = { lead: '領先', weak: '轉弱', lag: '落後', imp: '改善' }, STAT
 const CHECK = { trend: 'SPY高過50日線且50日線高過200日線', indices: 'SPY/QQQ/IWM/RSP至少三個高過50日線', breadth: '過半成分股高過50日線', breadthUp: '市寬比四週前好', highs: '本週新高多過新低', leaders: '領先股比四週前多', follow: '上週創新高的股票本週續升', risk: '高Beta對低波動高過10週平均', credit: '高收益利差低過四週前', vix: 'VIX低過20且低過VIX3M' }
 export const cond = (c) => `${c.m} ${c.op} ${c.v}`
 
+/** The leaders that wait for a buy point, for a watchlist on TradingView: [{name: of a section, l: symbols with their exchange}, ...], the strongest first. A stock is only in the first section that fits. */
+export const waiting = (s) => {
+  const seen = new Set(), pick = (name, k) => ({ name, l: s.stocks.filter((r) => Plan.ready[k](r.av) && !Plan.ready.turn(r.av) === (k !== 'turn') && !seen.has(r.s)).map((r) => (seen.add(r.s), `${r.x ? `${r.x}:` : ''}${r.s.replace('-', '.')}`)) })
+  return [pick('均線密集', 'tight'), pick('回到均線', 'back'), pick('剛出現買點', 'turn')].filter((q) => q.l.length)
+}
+
 export const brief = (w) => {
   const s = D.tryLoad(D.scanPath(w)); if (!s) throw new Error(`還沒有 ${w} 的掃描，先執行 node scripts/weekly.mjs scan`)
   const list = D.weekList(), prev = list[list.indexOf(w) - 1], told = list.filter((x) => x < w && D.tryLoad(D.reportPath(x))).at(-1), old = told ? D.tryLoad(D.reportPath(told)) : null, out = [], p = (...x) => out.push(x.join('')), T = s.tick, k = T.SPY

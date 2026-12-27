@@ -27,7 +27,8 @@
 - 使用者不追突破，只在回檔到均線、或均線密集時買。規則參考 Martin Luk 的回檔買法：他用 9、21、50 日 EMA，等股價跌回來再轉強才買，停損放在當天低點，不超過半個日波幅，每筆風險是戶口的 0.3%。他的名字只記在這裡，頁面、README、更新紀錄和週報都不要寫，直接寫買入點就好。改交易計劃的規則前要先用歷史數據試過，結果寫在頁尾「交易計劃的測試」，好壞都寫。
 - `scan.js` 每檔領先股的 `av` 是它和 10、20、50 日線的位置（`Plan.short`）：`[均線相距, 離下面最近一條多遠, 三條排好, 密集, 當天出現買點]`，用來篩「均線密集」「回到均線」和「出現買點」。波動極小的（多數是被收購）是 `null`。
 - 「出現買點」（`Plan.turn`）是最後一天照前一天的計劃走到了：盤中跌到買入價，收市站回上面。條件在 `Plan.met`，回測用的 `Plan.trade` 也是同一套，改了要一起重算 `av`。
-- `tradingview/buy_points.pine` 是同一套規則的 TradingView 版本，改了 `assets/plan.js` 的規則要一起改。下週計劃頁的「複製給 TradingView」在 `assets/tabs.js` 的 `tv`，交易所來自 `scan.js` 每檔領先股的 `x`。
+- `tradingview/buy_points.pine` 是同一套規則的 TradingView 版本，改了 `assets/plan.js` 的規則要一起改。下週計劃頁的「複製給 TradingView」在 `assets/tabs.js` 的 `tv`，交易所來自 `scan.js` 每檔領先股的 `x`。使用者的 TradingView 帳戶也存了一份，名稱是「Buy points」：改了這個檔，要用 TradingView 的工具更新那一份，再請他重新建立警報，因為警報會一直用建立時的版本。
+- `node scripts/weekly.mjs tv` 印出 TradingView 觀察清單「Weekly buy points」的代號（`scripts/lib/brief.mjs` 的 `waiting`）。它要和下週計劃頁的 `chances` 選出同一批股票，改了一邊就要改另一邊。
 - 下週計劃頁最上面的表是 `assets/tabs.js` 的 `chances` 和 `buys`。表和放大圖的計劃都用 `kept`（該週 `charts.js` 的日線）算，兩邊的數字必須一樣。
 - 「買點的成績」讀 `data/record.js`：每行是一次買點 `[日期, 代號, 均線密集, 買入, 停損, 賣出日或空白, 到過幾個停利, 結果 R]`。`scripts/lib/build.mjs` 的 `record` 每次掃描接著寫：已經賣出的不再改，還拿著的重算。買賣規則是 `Plan.turn` 和 `Plan.follow`，改了規則就要刪掉這個檔重新補算，並在更新紀錄寫明。
 - 財報日在 `scan.js` 的 `earn`：`{to: 日曆查到哪一天, d: {日期: '代號< 代號> 代號'}}`，`<` 是盤前，`>` 是盤後，只留頁面上有的股票。頁面用 `reports` 讀，圖上是 `Charts.days` 的 `event`。取不到就沿用上次的。
