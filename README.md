@@ -59,9 +59,10 @@ This only needs Node 18 or later, with no `npm install`. Charts and tables are u
 It is `.github/workflows/daily.yml`. It needs no key and no password, and costs nothing for a public repo.
 
 - **Try it**: on GitHub, open **Actions**, choose **Daily update** on the left, then **Run workflow**. With **Dry run** ticked it only downloads and calculates, and changes nothing. After a few minutes the run's page says which sources answered.
-- **It runs twice**, at 18:47 and 21:17 New York time. The second one is a spare and stops at once when the first has done the work.
+- **Update now**: the same button with **Dry run** unticked. The page changes a few minutes later. It works from a phone too.
+- **It aims for 18:30 New York time**, when the day's numbers are in. GitHub often starts such jobs hours late and skips some, so one is due every half hour from noon until midnight. The first to start in the two hours before waits for 18:30, one that starts later does the work at once, and the others end.
 - **It leaves out Nasdaq and the SEC**, which are for the weekend: Nasdaq does not answer GitHub's machines. The stock list, earnings dates and revenue are the last full scan's.
-- **When it fails**, GitHub sends you an email. The page keeps the last numbers and says so after a few days.
+- **When it fails**, the next run tries again. If the last one of the night fails too, GitHub sends you an email. The page keeps the last numbers and says so after a few days.
 - **To stop it**: on the same page, **⋯**, then **Disable workflow**.
 
 ### Revenue needs a contact address
@@ -226,9 +227,10 @@ node scripts/weekly.mjs scan
 設定在 `.github/workflows/daily.yml`，不用任何金鑰或密碼，公開的 repo 不收費。
 
 - **試一次**：到 GitHub 的 **Actions** 頁，左邊選 **Daily update**，按 **Run workflow**。勾著 **Dry run** 就只下載和計算，不改任何檔案。幾分鐘後，那一次的頁面會寫明哪些來源取得到。
-- **每晚跑兩次**，紐約時間 18:47 和 21:17。第二次是備用，第一次做好了就會馬上結束。
+- **馬上更新**：同一個按鈕，取消勾選 **Dry run**。幾分鐘後頁面就會更新，用手機也可以按。
+- **目標是紐約時間 18:30**，那時當天的數字已經齊了。GitHub 的定時工作常常遲幾小時才開始，有時還會跳過，所以由中午到半夜每半小時排一次。在 18:30 之前兩小時內最先開始的，會等到 18:30 才更新；遲了開始的馬上更新；其餘的直接結束。
 - **平日不問 Nasdaq 和 SEC**，留到週末才問：Nasdaq 不回應 GitHub 的機器。股票名單、財報日和營收沿用上一次完整掃描的。
-- **失敗的時候**，GitHub 會寄電郵給你。頁面會停在上一次的數字，過幾天會寫明。
+- **失敗的時候**，下一次會再試。當晚最後一次也失敗，GitHub 會寄電郵給你。頁面會停在上一次的數字，過幾天會寫明。
 - **想停掉**：同一頁按 **⋯**，再按 **Disable workflow**。
 
 ### 營收要設定一個電郵

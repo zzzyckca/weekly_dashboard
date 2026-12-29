@@ -150,15 +150,15 @@ export const reports = (earn, symbols) => {
 
 /**
  * What became of every buy point of the leaders (Plan.turn), for data/record.js: {from, back: up to this day it was worked out afterwards, to, rows: [[day, symbol, whether the averages were close together, entry, stop, the day it was sold for good or '', targets reached, result in multiples of the risk], ...]}.
- * Bought at that day's close and held by the page's own rules (Plan.follow); one in a stock that is still held from an earlier one does not count. old: the record so far. Rows that are done stay as they were written; the ones still held, and the last day itself, are worked out again.
+ * Bought at that day's close and held by the page's own rules (Plan.follow); one in a stock that is still held from an earlier one does not count. old: the record so far. Rows that are done stay as they were written; the ones still held are worked out again, and so are the buy points of the last day in it, whose high and low were not final that evening.
  */
 export const record = (ctx, old, t) => {
-  const { ix, mk } = ctx, memo = new Map(), day = ix[t], rows = (old?.rows ?? []).filter((r) => r[0] < day && r[0] >= C.addDays(day, -730)).map((r) => [...r])
+  const { ix, mk } = ctx, memo = new Map(), day = ix[t], redo = old?.to < day ? old.to : day, rows = (old?.rows ?? []).filter((r) => r[0] < redo && r[0] >= C.addDays(day, -730)).map((r) => [...r])
   const barsOf = (k) => { if (!memo.has(k)) { const s = mk.S.get(k), l = [], at = new Map(); for (let d = 0; s && d <= t; d++) if (s.c[d] === s.c[d]) { at.set(ix[d], l.length); l.push([ix[d], r2(s.o[d]), r2(s.h[d]), r2(s.l[d]), r2(s.c[d])]) } memo.set(k, { l, at }) } return memo.get(k) }
   const row = (k, tight, l, i) => { const f = Plan.follow(l, i); return [l[i][0], k, tight, f.px, f.sl, f.out === null ? '' : l[f.out][0], f.k, r2(f.r)] }
   rows.forEach((r, n) => { if (r[5]) return; const { l, at } = barsOf(r[1]), i = at.get(r[0]); if (i !== undefined) rows[n] = row(r[1], r[2], l, i); else if (C.addDays(r[0], 40) < day) r[5] = day }) // a stock without prices any more is closed at its last result
   const until = new Map(); for (const r of rows) until.set(r[1], r[5] || '9')
-  for (let d = Math.max(51, old ? ix.findIndex((q) => q > old.to || q === day) : 0); d <= t; d++) for (const k of [...mk.leaders(d)].sort()) {
+  for (let d = Math.max(51, old ? ix.findIndex((q) => q >= redo) : 0); d <= t; d++) for (const k of [...mk.leaders(d)].sort()) {
     if ((until.get(k) ?? '') >= ix[d]) continue
     const { l, at } = barsOf(k), i = at.get(ix[d]), e = i >= 51 && Plan.turn(l.slice(i - 50, i + 1)); if (!e) continue
     const r = row(k, +(e.was === 'tight'), l, i); rows.push(r); until.set(k, r[5] || '9')

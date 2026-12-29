@@ -141,7 +141,8 @@ export const readYahoo = (t) => {
   r.timestamp.forEach((s, i) => {
     const c = q.close[i]; if (c == null) return
     const d = localDay(s, tz); if (o.d.length && o.d[o.d.length - 1] >= d) { if (o.d[o.d.length - 1] > d) return; for (const x of Object.values(o)) x.pop() }
-    o.d.push(d); o.o.push(q.open[i] ?? c); o.h.push(q.high[i] ?? c); o.l.push(q.low[i] ?? c); o.c.push(c); o.a.push(adj[i] ?? c); o.v.push(q.volume[i] ?? NaN)
+    const k = q.open[i] ?? c // for some hours after the close, Yahoo's high and low can lack the opening trade
+    o.d.push(d); o.o.push(k); o.h.push(Math.max(q.high[i] ?? c, k, c)); o.l.push(Math.min(q.low[i] ?? c, k, c)); o.c.push(c); o.a.push(adj[i] ?? c); o.v.push(q.volume[i] ?? NaN)
   })
   o.x = r.meta.exchangeName; return o.d.length ? o : null
 }

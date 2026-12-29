@@ -14,7 +14,8 @@
 - 綠色只代表漲，紅色只代表跌。數據用藍色。例外是價格的均線，每張圖都用同一套顏色：10 日黑（深色模式是白）、20 日藍、50 日綠、30 週橙、200 日紫，除了藍色，都在 `assets/app.css` 的 `--ma10`、`--ma50`、`--wk30`、`--ma200`。
 - 數據直接向來源下載（Yahoo、Nasdaq、State Street、SEC、財政部、FRED、Cboe），不用別人整理好的資料庫。
 - 某個來源取不到時，寫進 `missing`，讓頁面和終端機都說出來，不要用舊數字或猜測補上。只有股票名單、財報日、ETF 比重和營收增長可以沿用上次，並且要註明「沿用上次」。
-- 平日的更新是 `.github/workflows/daily.yml`，跑 `scan --daily`：不問 Nasdaq（不回應 GitHub 的機器）和 SEC，股票名單讀 `universe.json`，營收讀 `revenue.json`，財報日用上次的。GitHub 用自己的權杖推上去的 commit 不會觸發網頁更新，所以最後一步要叫 Pages 重建。
+- 平日的更新是 `.github/workflows/daily.yml`，跑 `scan --daily`：不問 Nasdaq（不回應 GitHub 的機器）和 SEC，股票名單讀 `universe.json`，營收讀 `revenue.json`，財報日用上次的。推上去之後，最後一步先看 GitHub 有沒有自己重建頁面，一分鐘內沒有才叫 Pages 重建：兩個一起跑會取消一個，commit 旁邊會留下紅色交叉。GitHub 的定時工作常常遲幾小時或跳過，所以由中午到半夜每半小時排一次（UTC，不用 `timezone`）；`wait` 這個工作令最先開始的等到 18:30，其餘結束。
+- 收市後幾小時內 Yahoo 的最高、最低價還不是最終的：`readYahoo` 會用開市價和收市價補正，`record` 每次都重新判斷上一個交易日的買點。
 - 還沒結束的一週，`scan.js` 有 `part: 1`，每天整份重寫；`quick: 1` 是平日的那一種，週末的完整掃描一定會取代它。`new`、`english`、`check` 都不碰還沒結束的一週。
 - 最新一週沒有週報時，頁面用上一份：`assets/app.js` 的 `carried` 留下計劃、價位、條件、觀察名單和之後的行事曆，拿走只講那一週的文字，`x.carry` 是那份週報的日期。總覽這時顯示 `assets/tabs.js` 的 `today`。
 - 逐日的數字：`series.js` 的 `d` 有 11 個板塊站上 20 日線的比例（用 ETF 代號做名稱），`scan.js` 的 `rrgd` 是最近十天的每日輪動圖，`d1` 是一日漲跌。

@@ -61,7 +61,8 @@ export const gather = async ({ say, week, day, putCallFrom, known, quick, also =
   say(`    ${fred.size} 條${lap()}`)
 
   say(quick ? '5/6 Put/Call 比率（Cboe）；營收和財報日用上次的' : '5/6 Put/Call 比率（Cboe）、營收（SEC）、財報日（Nasdaq）')
-  const have = new Set(known?.pc?.d ?? []), pc = await X.putCall(sessions(putCallFrom, day, cfg.closed).filter((d) => !have.has(d))); if (!pc.length && !have.has(day)) missing.push('Cboe Put/Call')
+  const have = new Set(known?.pc?.d ?? []), pc = await X.putCall(sessions(putCallFrom, day, cfg.closed).filter((d) => !have.has(d)))
+  const due = quick ? sessions(addDays(day, -12), day, cfg.closed).at(-2) : day; if (![...have, ...pc.map((p) => p[0])].some((d) => d >= due)) missing.push('Cboe Put/Call') // on a weekday evening Cboe has not published that day yet
   const filed = fresh && !quick ? await X.revenue(day) : null, revenue = filed ?? (quick && loadRevenue()) ?? revenueBefore(week); if (fresh && !filed && !quick) { missing.push('營收（SEC，沿用上次）'); if (!X.contact()) say('    SEC 要求留一個聯絡電郵，還沒設定。做法寫在 README 的「營收要設定一個電郵」') }
   const earn = quick ? null : await X.earnings(Array.from({ length: 70 }, (_, k) => addDays(week, k + 1)).filter((d) => new Date(d + 'T00:00:00Z').getUTCDay() % 6)); if (!earn && !quick) missing.push(`Nasdaq 財報日${earnBefore(week) ? '（沿用上次）' : ''}`)
   say(`    完成${lap()}`)
@@ -70,9 +71,9 @@ export const gather = async ({ say, week, day, putCallFrom, known, quick, also =
   return { cfg, missing, pc, hold, earn, lists: { stocks: all ? list : saved.stocks, members, revenue: filed && list.filter((r) => filed.has(r.s)).map((r) => [r.s, filed.get(r.s).yoy, filed.get(r.s).q]) }, src: { fred, yields }, scanSrc: { hy, ig, yields }, ctx: B.prepare({ bars, list, members, revenue, etf, long, config: cfg, names, etfList, watch }), charts }
 }
 
-/** What a run is about, by New York time: the last session that has closed, its week, and whether that week still has sessions to come. */
-export const latest = (now = new Date(), closed = []) => {
+/** What a run is about, by New York time: the last session that has closed, its week, and whether that week still has sessions to come. A day counts from the time `from`. */
+export const latest = (now = new Date(), closed = [], from = '17:00') => {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((x) => [x.type, x.value])), today = `${p.year}-${p.month}-${p.day}`
-  const last = sessions(addDays(today, -12), today, closed).filter((d) => d < today || +p.hour >= 17).at(-1), friday = fridayOf(last)
+  const last = sessions(addDays(today, -12), today, closed).filter((d) => d < today || `${p.hour}:${p.minute}` >= from).at(-1), friday = fridayOf(last)
   return { friday, last, part: sessions(last, friday, closed).length > 1 }
 }

@@ -28,7 +28,7 @@ const stop = (s) => { console.error(`\n停止：${s}`); process.exit(1) }
 const over = () => D.weekList().filter((w) => { const s = D.tryLoad(D.scanPath(w)); return s && !s.part }).at(-1), scanned = () => D.weekList().filter((w) => D.tryLoad(D.scanPath(w))).at(-1)
 
 const scan = async () => {
-  const closed = D.config('config.json').closed, now = latest(new Date(), closed), asked = opt.week && fridayOf(opt.week), { friday: week, last, part } = !asked || asked === now.friday ? now : { friday: asked, last: sessions(addDays(asked, -4), asked, closed).at(-1) }
+  const closed = D.config('config.json').closed, now = latest(new Date(), closed, opt.from), asked = opt.week && fridayOf(opt.week), { friday: week, last, part } = !asked || asked === now.friday ? now : { friday: asked, last: sessions(addDays(asked, -4), asked, closed).at(-1) }
   if (asked > now.friday) stop(`${asked} 這一週還沒開始`)
   const known = D.loadSeries(), had = D.tryLoad(D.scanPath(week)); if (opt.daily && !opt.dry && !opt.force && had?.asof === last && !had.missing?.length) return say(`數字已經到 ${last}，不用再做`)
   if (opt.daily) patience.busy = 12
